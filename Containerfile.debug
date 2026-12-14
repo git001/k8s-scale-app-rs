@@ -9,8 +9,23 @@ FROM docker.io/library/rust:1.100 AS builder
 
 WORKDIR /build
 
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    cargo install cargo-about --locked --features cli --version "^0.9"
+# The release binary, because compiling cargo-about takes as long as the tool itself.
+# For another version, take the SHA256 sums from its GitHub release.
+RUN set -eu; \
+    version=0.9.3; \
+    arch="$(uname -m)"; \
+    case "$arch" in \
+        x86_64)  sha256=3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4 ;; \
+        aarch64) sha256=eb4d9ff6ebd2518152a8308729431a04b3836e71d2bd5ead7aea69f91a71162e ;; \
+        *) echo "ERROR: no cargo-about binary for $arch" >&2; exit 1 ;; \
+    esac; \
+    name="cargo-about-$version-$arch-unknown-linux-musl"; \
+    curl -fsSL --retry 3 -o /tmp/about.tar.gz \
+        "https://github.com/EmbarkStudios/cargo-about/releases/download/$version/$name.tar.gz"; \
+    echo "$sha256  /tmp/about.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/about.tar.gz -C /usr/local/cargo/bin --strip-components=1 --no-same-owner "$name/cargo-about"; \
+    rm /tmp/about.tar.gz; \
+    cargo about --version
 
 COPY Cargo.toml Cargo.lock rust-toolchain.toml about.toml about.hbs ./
 COPY src ./src
