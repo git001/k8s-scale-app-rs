@@ -64,9 +64,10 @@ pub struct CoordinationArgs {
           value_parser = NonEmptyStringValueParser::new())]
     pub dedupe_annotation_prefix: String,
 
-    /// After this time, the claim of a run that did not end can be taken over
+    /// After this time, at least 120 seconds, the claim of a run that did not
+    /// end can be taken over
     #[arg(long, env = "K8S_SCALE_DEDUPE_CLAIM_TTL_SECONDS", default_value_t = 300,
-          value_parser = clap::value_parser!(i32).range(1..))]
+          value_parser = clap::value_parser!(i32).range(120..))]
     pub dedupe_claim_ttl_seconds: i32,
 
     /// Number of finished runs that the Lease remembers

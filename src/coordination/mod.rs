@@ -13,8 +13,8 @@ use crate::lease::{Decision, Outcome, RunLock, warn_not_recorded};
 use crate::workload::{Kind, Workload};
 pub use action::Action;
 
-/// Limit of a whole run, below the default run timeout of a vigil job (2
-/// minutes). The limits of the single steps add up to this at worst.
+/// Limit of a whole run. It is below the shortest lifetime of a claim and below
+/// the default run timeout of a vigil job, both 2 minutes.
 const RUN_TIMEOUT: Duration = Duration::from_secs(115);
 
 pub struct Run<'a> {

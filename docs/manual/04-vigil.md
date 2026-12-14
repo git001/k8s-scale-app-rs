@@ -1,7 +1,7 @@
 # Trigger over HTTPS with vigil
 
-With `vigil.enabled: true` the chart creates no CronJob, but a Deployment with one pod and a Service.
-In the pod runs `vigild` from [vigil](https://github.com/git001/vigil-rs), which starts the tool when
+With `vigil.enabled: true` the chart creates no CronJob, but a Deployment and a Service.
+In its pod runs `vigild` from [vigil](https://github.com/git001/vigil-rs), which starts the tool when
 a job is triggered over HTTPS, and optionally on a schedule. The caller needs no access to the
 Kubernetes API. This mode is available with Helm only.
 
@@ -54,8 +54,18 @@ replica count.
 | `runTimeout` | Time limit of a run, default `vigil.runTimeout` (2 minutes). |
 | `schedule` | Cron pattern; the job also runs at these times. |
 | `scheduleTz` | Time zone of the schedule, default UTC. An error without `schedule`. |
+| `rolloutCheck` | Only `restart`: `false` restarts even while a rollout is in progress. Default `rolloutCheck`. |
 
-Runs that are missed while the pod restarts are not caught up.
+The name of a job may contain lower-case letters, digits and `-`.
+
+A job with a schedule appears twice in the API: `scale-down` is for the trigger over HTTPS, and
+`scale-down-scheduled` runs at the times of the schedule.
+
+## Several replicas
+
+`vigil.replicas` sets the number of pods, default 1. A scheduled job still runs once, because all
+pods use the same Lease, see [Run coordination](08-run-coordination.md#run-coordination). With one
+pod, runs that are missed while it restarts are not caught up.
 
 ## Identities
 
@@ -82,7 +92,9 @@ curl --cacert ca.pem --cert client.pem --key client-key.pem \
   -d '{"action":"start","services":["scale-up"]}' https://my-host:8443/v1/services
 ```
 
-The response arrives when the run has ended.
+The response arrives when the run has ended. Triggers of one job within 30 seconds count as one run
+(`dedupe.httpWindowSeconds`), so a repeated request does no harm. To run a job again, wait for the
+next window.
 
 > **WARNING: A failed job also answers HTTP 200. Check `result.status` in the response for `done` or
 > `error`. `curl --fail` is not enough.**

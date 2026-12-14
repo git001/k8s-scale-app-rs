@@ -28,3 +28,26 @@ patches:
     target:
       kind: CronJob
       name: k8s-scale-app-rs
+
+# The tool needs the schedule and the time zone, too.
+replacements:
+  - source:
+      kind: CronJob
+      name: k8s-scale-app-rs
+      fieldPath: spec.schedule
+    targets:
+      - select:
+          kind: CronJob
+          name: k8s-scale-app-rs
+        fieldPaths:
+          - spec.jobTemplate.spec.template.spec.containers.[name=scaler].env.[name=K8S_SCALE_SCHEDULE].value
+  - source:
+      kind: CronJob
+      name: k8s-scale-app-rs
+      fieldPath: spec.timeZone
+    targets:
+      - select:
+          kind: CronJob
+          name: k8s-scale-app-rs
+        fieldPaths:
+          - spec.jobTemplate.spec.template.spec.containers.[name=scaler].env.[name=K8S_SCALE_SCHEDULE_TZ].value

@@ -28,6 +28,8 @@ pub struct Api {
     pub replaces_left: u32,
     /// The holder finishes its run before this read of the Lease.
     pub finish_before_read: Option<u32>,
+    /// The controller sees the workload's generation after this many reads.
+    pub observed_after: u32,
     pub reads: u32,
     pub replaced: Vec<Value>,
     pub patches: u32,
@@ -50,6 +52,7 @@ impl Default for Api {
             conflicts: 0,
             replaces_left: u32::MAX,
             finish_before_read: None,
+            observed_after: 0,
             reads: 0,
             replaced: Vec::new(),
             patches: 0,
@@ -106,7 +109,12 @@ impl Api {
             return Some(self.handle_lease(method, uri, body));
         }
         if method == Method::GET {
-            return Some((200, self.workload.clone()));
+            let mut workload = self.workload.clone();
+            if self.observed_after > 0 {
+                self.observed_after -= 1;
+                workload["status"]["observedGeneration"] = json!(0);
+            }
+            return Some((200, workload));
         }
         assert_eq!(method, Method::PATCH);
         self.patches += 1;

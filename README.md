@@ -14,6 +14,7 @@ There are two ways to run it in the cluster:
 
 Features:
 
+- Each run acts once, also with retries, repeated requests or several vigil pods
 - Minimal RBAC: `scale` uses the `scale` subresource, and the Role is limited to one namespace
 - Server-side dry run
 - Unknown settings are errors, so a typo cannot turn a dry run into a real change
@@ -47,6 +48,7 @@ The manual is also available as one [PDF](docs/pdf/manual.pdf).
 | [Deploy with Kustomize](docs/manual/05-kustomize.md) | Base, components, overlays |
 | [Extra CA chain](docs/manual/06-extra-ca.md) | Trust a corporate CA |
 | [RBAC](docs/manual/07-rbac.md) | What the Role allows |
+| [Run coordination](docs/manual/08-run-coordination.md) | Why each run acts once, failures, running a job again |
 
 Blog posts: [k8s-scale-app-rs: Scale or Restart a Kubernetes Deployment from a CronJob](https://blog.none.at/blog/2026/2026-07-06-k8s-scale-app-rs/) and [k8s-scale-app-rs 1.1: Trigger Scale and Restart Jobs over HTTPS with vigil, mTLS and the Gateway API](https://blog.none.at/blog/2026/2026-11-09-k8s-scale-app-rs/).
 
@@ -101,7 +103,7 @@ Coverage needs `cargo-llvm-cov` and the `llvm-tools` rustup component. A coverag
 
 ### Chart values
 
-[tests/chart/run.sh](tests/chart/run.sh) needs Helm, but no cluster. It renders the shipped values files and checks that unknown keys and wrong values are rejected.
+[tests/chart/run.sh](tests/chart/run.sh) needs Helm, but no cluster. It renders the shipped values files and checks that unknown keys and wrong values are rejected. [tests/kustomize/run.sh](tests/kustomize/run.sh) does the same for the Kustomize overlays and needs `kubectl`.
 
 ### vigil mode on a cluster
 

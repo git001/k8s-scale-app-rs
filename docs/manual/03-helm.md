@@ -21,8 +21,7 @@ serviceAccount:
   create: true
 ```
 
-The CronJob sets no time zone, so the schedule uses the time zone of the
-`kube-controller-manager`, usually UTC.
+The schedule is in UTC unless you set `timeZone`.
 
 ## Important values
 
@@ -30,13 +29,16 @@ The CronJob sets no time zone, so the schedule uses the time zone of the
 
 | Value | Description |
 |-----------------------------|---------------------------------------------------|
-| `schedule` | Cron schedule of the CronJob |
+| `schedule` | Cron schedule of the CronJob. `@every` and steps without a range, such as `5/15`, are rejected |
+| `timeZone` | Time zone of the schedule, default `UTC` |
 | `suspend` | `true` pauses the CronJob |
 | `mode` | `scale` (default) or `restart` |
 | `target.name` | Name of the workload. Required. Older name: `target.deployment` |
 | `target.kind` | `deployment` (default) or `statefulset` |
 | `target.replicas` | Replica count, only used with `mode: scale` |
 | `target.dryRun` | Server-side dry run |
+| `rolloutCheck` | `true` (default): no restart while a rollout of the target is in progress |
+| `dedupe.*` | Settings of the [run coordination](08-run-coordination.md#run-coordination) |
 | `serviceAccount.name` | ServiceAccount of the pod, default `deploy` |
 | `serviceAccount.create` | Create the ServiceAccount. Default `false`: it has to exist already |
 | `rbac.create` | Create the Role and RoleBinding, see [RBAC](07-rbac.md#rbac) |

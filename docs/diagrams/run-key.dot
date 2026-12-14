@@ -1,0 +1,30 @@
+// Which source gives the occurrence in the run key <job>:<occurrence>.
+// Run coordination, section 3.
+digraph run_key {
+    subgraph cluster_frame {
+        color=gray; style=rounded; margin=14;
+
+        start   [label="Run starts\nwith K8S_SCALE_JOB", shape=oval, fillcolor="#e8eef7"];
+        has_key [label="K8S_SCALE_RUN_KEY\nset?", shape=diamond, style=filled];
+        trigger [label="K8S_SCALE_TRIGGER?", shape=diamond, style=filled];
+
+        missing [label="Setting missing\nexit 2", shape=oval, fillcolor="#f8dede"];
+
+        own   [label="occurrence =\nthe given value"];
+        tick  [label="Compute the last occurrence of\nK8S_SCALE_SCHEDULE (with time zone)\nat or before now + tolerance"];
+        tick2 [label="occurrence =\ntick-<epoch>"];
+        http  [label="occurrence =\nhttp-<floor(now / httpWindowSeconds)>"];
+
+        key [label="Run key\n<job>:<occurrence>", shape=oval, fillcolor="#e3f1e3"];
+
+        start -> has_key;
+        start -> missing   [label=" no K8S_SCALE_JOB"];
+        has_key -> own     [label=" yes"];
+        has_key -> trigger [label=" no"];
+        trigger -> tick    [label=" schedule\n (CronJob, vigil schedule)"];
+        trigger -> http    [label=" api\n (HTTPS)"];
+        trigger -> missing [label=" not set"];
+        tick -> tick2;
+        {own tick2 http} -> key;
+    }
+}

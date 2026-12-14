@@ -35,29 +35,56 @@ data:
     {{- if and (eq $targetKind "deployment") (eq $targetName (include "k8s-scale-app-rs.fullname" $)) }}
     {{- fail (printf "vigil.jobs.%s must not act on this release's own Deployment: scaling it to 0 would also stop vigil" $name) }}
     {{- end }}
-      {{ $name }}:
+    {{- if and (eq $job.mode "scale") (hasKey $job "rolloutCheck") }}
+    {{- fail (printf "vigil.jobs.%s.rolloutCheck has no effect with mode scale, remove it" $name) }}
+    {{- end }}
+    {{- if and $job.schedule (hasKey $.Values.vigil.jobs (printf "%s-scheduled" $name)) }}
+    {{- fail (printf "vigil.jobs.%s has a schedule, so the name %s-scheduled is taken: rename that job" $name $name) }}
+    {{- end }}
+    {{- $rolloutCheck := $.Values.rolloutCheck }}
+    {{- if hasKey $job "rolloutCheck" }}
+    {{- $rolloutCheck = $job.rolloutCheck }}
+    {{- end }}
+    {{- /* A job with a schedule is two services: one for HTTPS, one for the schedule. */}}
+    {{- $triggers := list "api" }}
+    {{- if $job.schedule }}
+    {{- include "k8s-scale-app-rs.checkSchedule" (list (printf "vigil.jobs.%s.schedule" $name) $job.schedule) }}
+    {{- $triggers = append $triggers "schedule" }}
+    {{- end }}
+    {{- range $trigger := $triggers }}
+      {{ $name }}{{ if eq $trigger "schedule" }}-scheduled{{ end }}:
         override: replace
         type: oneshot
-        # Without a schedule the job runs only when it is triggered, not at every pod start.
-        startup: {{ if $job.schedule }}enabled{{ else }}disabled{{ end }}
+        {{- if eq $trigger "schedule" }}
+        startup: enabled
+        schedule: {{ $job.schedule | quote }}
+        schedule-tz: {{ $job.scheduleTz | default "UTC" | quote }}
+        {{- else }}
+        # Runs only when it is triggered, not at every pod start.
+        startup: disabled
+        {{- end }}
         on-failure: ignore
         run-timeout: {{ $job.runTimeout | default $.Values.vigil.runTimeout | quote }}
-        {{- with $job.schedule }}
-        schedule: {{ . | quote }}
-        {{- end }}
-        {{- with $job.scheduleTz }}
-        schedule-tz: {{ . | quote }}
-        {{- end }}
         command: /usr/local/bin/k8s-scale-app-rs {{ $job.mode }}
         # A service does not inherit the environment of vigild.
-        pass-env-glob: [KUBERNETES_*, K8S_SCALE_*, RUST_LOG]
+        pass-env-glob: [KUBERNETES_*, K8S_SCALE_*, POD_NAME, RUST_LOG]
         environment:
           K8S_SCALE_NAME: {{ $targetName | quote }}
           K8S_SCALE_KIND: {{ $targetKind | quote }}
           K8S_SCALE_DRY_RUN: {{ $job.dryRun | default false | quote }}
           {{- if eq $job.mode "scale" }}
           K8S_SCALE_REPLICAS: {{ $job.replicas | quote }}
+          {{- else if not $rolloutCheck }}
+          K8S_SCALE_ALLOW_OVERLAPPING_ROLLOUT: "true"
           {{- end }}
+          K8S_SCALE_JOB: {{ $name | quote }}
+          K8S_SCALE_LEASE: {{ include "k8s-scale-app-rs.leaseName" (list $ $name) | quote }}
+          K8S_SCALE_TRIGGER: {{ $trigger }}
+          {{- if eq $trigger "schedule" }}
+          K8S_SCALE_SCHEDULE: {{ $job.schedule | quote }}
+          K8S_SCALE_SCHEDULE_TZ: {{ $job.scheduleTz | default "UTC" | quote }}
+          {{- end }}
+    {{- end }}
     {{- end }}
   002-identities.yaml: |
     identities:

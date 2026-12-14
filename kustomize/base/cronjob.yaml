@@ -4,6 +4,7 @@ metadata:
   name: k8s-scale-app-rs
 spec:
   schedule: "0 * * * *"
+  timeZone: UTC
   suspend: false
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
@@ -45,6 +46,22 @@ spec:
                   value: "1"
                 - name: K8S_SCALE_DRY_RUN
                   value: "false"
+                - name: K8S_SCALE_JOB
+                  value: k8s-scale-app-rs
+                - name: K8S_SCALE_LEASE
+                  value: k8s-scale-app-rs-runlock
+                - name: K8S_SCALE_TRIGGER
+                  value: schedule
+                # The same values as spec.schedule and spec.timeZone. The
+                # replacements in the overlay set them.
+                - name: K8S_SCALE_SCHEDULE
+                  value: "REPLACE_ME"
+                - name: K8S_SCALE_SCHEDULE_TZ
+                  value: "REPLACE_ME"
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
                 - name: RUST_LOG
                   value: "info"
               resources:

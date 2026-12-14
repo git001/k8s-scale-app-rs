@@ -8,6 +8,8 @@ imagePullSecrets: []
 
 # CronJob settings
 schedule: "0 * * * *"
+# Time zone of the schedule, e.g. Europe/Vienna
+timeZone: UTC
 suspend: false
 concurrencyPolicy: Forbid
 successfulJobsHistoryLimit: 3
@@ -31,6 +33,22 @@ target:
   # replicas is only used when mode == "scale"
   replicas: 1
   dryRun: false
+
+# A restart does not start while a rollout of the target is in progress. false
+# turns the check off, for this release or for a single vigil job.
+rolloutCheck: true
+
+# Each run acts once: a time of the schedule, or a time window for triggers over
+# HTTPS. A Lease per job holds the state. See docs/manual/08-run-coordination.md.
+dedupe:
+  # Prefix of the annotations at the Lease and at the workload
+  annotationPrefix: k8s-scale-app-rs.git001.github.io
+  # When the claim of a killed run can be taken over, at least 120
+  claimTtlSeconds: 300
+  # Number of finished runs that the Lease remembers
+  historySize: 32
+  # Triggers of one job over HTTPS within this window act once, at least 5
+  httpWindowSeconds: 30
 
 serviceAccount:
   name: deploy
@@ -90,6 +108,9 @@ logLevel: info
 vigil:
   enabled: false
 
+  # Scheduled jobs run once, not once per replica.
+  replicas: 1
+
   # vigild is copied from this image by an init container. The tag follows
   # vigil 4.x, so "Always" brings a new 4.x with the next pod start.
   image:
@@ -106,6 +127,8 @@ vigil:
   #   runTimeout: default vigil.runTimeout
   #   schedule:   cron pattern, also runs the job at these times (optional)
   #   scheduleTz: time zone of the schedule, default UTC; an error without schedule
+  #   rolloutCheck: default rolloutCheck; an error with mode scale
+  # The name of a job has only lower-case letters, digits and "-".
   jobs: {}
   #  scale-up:
   #    mode: scale

@@ -1,0 +1,12 @@
+{{- /* The tool writes the spec and the annotations, so they are not here: an
+upgrade keeps what the chart does not render. */ -}}
+{{- range $name := include "k8s-scale-app-rs.leaseNames" . | fromJsonArray }}
+---
+apiVersion: coordination.k8s.io/v1
+kind: Lease
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "k8s-scale-app-rs.labels" $ | nindent 4 }}
+spec: {}
+{{- end }}

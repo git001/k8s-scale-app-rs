@@ -2,6 +2,7 @@
 {{- if not (has .Values.mode (list "scale" "restart")) -}}
 {{- fail (printf "mode must be \"scale\" or \"restart\", got %q" .Values.mode) -}}
 {{- end -}}
+{{- include "k8s-scale-app-rs.checkSchedule" (list "schedule" .Values.schedule) }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -10,6 +11,7 @@ metadata:
     {{- include "k8s-scale-app-rs.labels" . | nindent 4 }}
 spec:
   schedule: {{ .Values.schedule | quote }}
+  timeZone: {{ .Values.timeZone | quote }}
   suspend: {{ .Values.suspend }}
   concurrencyPolicy: {{ .Values.concurrencyPolicy }}
   successfulJobsHistoryLimit: {{ .Values.successfulJobsHistoryLimit }}
@@ -53,6 +55,22 @@ spec:
                 {{- end }}
                 - name: K8S_SCALE_DRY_RUN
                   value: {{ .Values.target.dryRun | quote }}
+                - name: K8S_SCALE_JOB
+                  value: {{ include "k8s-scale-app-rs.fullname" . | quote }}
+                - name: K8S_SCALE_LEASE
+                  value: {{ include "k8s-scale-app-rs.leaseName" (list . "") | quote }}
+                - name: K8S_SCALE_TRIGGER
+                  value: schedule
+                # The tool computes the occurrence, which identifies the run.
+                - name: K8S_SCALE_SCHEDULE
+                  value: {{ .Values.schedule | quote }}
+                - name: K8S_SCALE_SCHEDULE_TZ
+                  value: {{ .Values.timeZone | quote }}
+                {{- if and (eq .Values.mode "restart") (not .Values.rolloutCheck) }}
+                - name: K8S_SCALE_ALLOW_OVERLAPPING_ROLLOUT
+                  value: "true"
+                {{- end }}
+                {{- include "k8s-scale-app-rs.dedupeEnv" . | nindent 16 }}
                 - name: RUST_LOG
                   value: {{ .Values.logLevel | quote }}
                 {{- if .Values.extraCA.enabled }}

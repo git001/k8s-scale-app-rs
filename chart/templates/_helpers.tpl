@@ -66,6 +66,64 @@ The kinds the jobs of this release act on, comma-separated, for RBAC.
 {{- end -}}
 
 {{/*
+The schedules that Kubernetes accepts, but vigild and the tool do not.
+Arguments: name of the value, schedule.
+*/}}
+{{- define "k8s-scale-app-rs.checkSchedule" -}}
+{{- $name := index . 0 -}}
+{{- $schedule := index . 1 -}}
+{{- if hasPrefix "@every" $schedule -}}
+{{- fail (printf "%s: @every is not supported, use a cron pattern such as \"*/5 * * * *\"" $name) -}}
+{{- end -}}
+{{- if regexMatch "(^|[ ,])[0-9]+/" $schedule -}}
+{{- fail (printf "%s: a step needs a range, use \"5-59/15\" instead of \"5/15\"" $name) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The Lease of a job. Arguments: root context, name of the vigil job or "" for the CronJob.
+*/}}
+{{- define "k8s-scale-app-rs.leaseName" -}}
+{{- $job := index . 1 -}}
+{{- include "k8s-scale-app-rs.fullname" (index . 0) -}}
+{{- if $job }}-{{ $job }}{{ end -}}
+-runlock
+{{- end -}}
+
+{{/*
+The names of all Leases of this release, as a JSON list.
+*/}}
+{{- define "k8s-scale-app-rs.leaseNames" -}}
+{{- $names := list -}}
+{{- if .Values.vigil.enabled -}}
+{{- range $name := keys .Values.vigil.jobs | sortAlpha -}}
+{{- $names = append $names (include "k8s-scale-app-rs.leaseName" (list $ $name)) -}}
+{{- end -}}
+{{- else -}}
+{{- $names = append $names (include "k8s-scale-app-rs.leaseName" (list $ "")) -}}
+{{- end -}}
+{{- toJson $names -}}
+{{- end -}}
+
+{{/*
+The variables of the run coordination that are the same for all jobs.
+*/}}
+{{- define "k8s-scale-app-rs.dedupeEnv" -}}
+- name: POD_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.name
+- name: K8S_SCALE_DEDUPE_ANNOTATION_PREFIX
+  value: {{ .Values.dedupe.annotationPrefix | quote }}
+- name: K8S_SCALE_DEDUPE_CLAIM_TTL_SECONDS
+  value: {{ .Values.dedupe.claimTtlSeconds | int | quote }}
+- name: K8S_SCALE_DEDUPE_HISTORY_SIZE
+  value: {{ .Values.dedupe.historySize | int | quote }}
+- name: K8S_SCALE_DEDUPE_HTTP_WINDOW_SECONDS
+  value: {{ .Values.dedupe.httpWindowSeconds | int | quote }}
+{{- end -}}
+
+{{/*
 ServiceAccount name.
 */}}
 {{- define "k8s-scale-app-rs.serviceAccountName" -}}

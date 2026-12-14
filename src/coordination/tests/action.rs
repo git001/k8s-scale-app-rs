@@ -131,3 +131,15 @@ async fn scale_takes_over_without_looking_at_the_target() {
     let (code, api) = run_once(api, &setup).await;
     assert_eq!((code, api.patches), (0, 1));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_restart_waits_for_the_controller_to_see_the_last_change() {
+    for (reads, expected) in [(3, (0, 1)), (u32::MAX, (EXIT_BUSY, 0))] {
+        let api = Api {
+            observed_after: reads,
+            ..Api::default()
+        };
+        let (code, api) = restart(api).await;
+        assert_eq!((code, api.patches), expected, "after {reads} reads");
+    }
+}

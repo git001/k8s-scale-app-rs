@@ -1,0 +1,7 @@
+# Holds the claim of the current run and the keys of the finished ones. The tool
+# writes the spec and the annotations.
+apiVersion: coordination.k8s.io/v1
+kind: Lease
+metadata:
+  name: k8s-scale-app-rs-runlock
+spec: {}

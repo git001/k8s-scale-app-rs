@@ -7,11 +7,10 @@ metadata:
     {{- include "k8s-scale-app-rs.labels" . | nindent 4 }}
     app.kubernetes.io/component: vigil
 spec:
-  # Scheduled jobs run once per replica, so there is exactly one, also during
-  # an update.
-  replicas: 1
+  # Each replica starts the scheduled jobs, the Lease lets only one of them act.
+  replicas: {{ .Values.vigil.replicas }}
   strategy:
-    type: Recreate
+    type: RollingUpdate
   selector:
     matchLabels:
       {{- include "k8s-scale-app-rs.vigilSelectorLabels" . | nindent 6 }}
@@ -81,6 +80,7 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
+            {{- include "k8s-scale-app-rs.dedupeEnv" . | nindent 12 }}
             - name: RUST_LOG
               value: {{ .Values.logLevel | quote }}
             {{- if .Values.extraCA.enabled }}

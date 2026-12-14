@@ -42,6 +42,18 @@ rejects() { # the text the message must contain, then the arguments of helm
     fi
 }
 
+renders() { # description, expected text, helm arguments
+    local description="$1" expected="$2" out
+    shift 2
+    if ! out="$(helm template s "${CHART}" "$@" 2>&1)"; then
+        fail "${description}: ${out}"
+    elif ! grep -qF -- "${expected}" <<<"${out}"; then
+        fail "${description}: no '${expected}'"
+    else
+        pass "${description}"
+    fi
+}
+
 # The versions of the tool, the chart and the Kustomize base are the same.
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "${REPO_ROOT}/Cargo.toml")"
 for found in \
@@ -65,6 +77,21 @@ accepts "a global section" --set target.name=web --set global.foo=bar
 accepts "Kubernetes fields" --set target.name=web --set nodeSelector.disk=ssd \
     --set 'tolerations[0].key=a' --set resources.limits.cpu=1 --set securityContext.privileged=false \
     --set podSecurityContext.fsGroup=1000 --set affinity.nodeAffinity.x=y
+
+# Run coordination.
+SCHEDULED=("${VIGIL[@]}" --set vigil.jobs.up.schedule='0 19 * * *')
+renders "the CronJob has its Lease" "name: s-k8s-scale-app-rs-runlock" --set target.name=web
+renders "the CronJob passes its time zone" 'timeZone: "Europe/Vienna"' --set target.name=web --set timeZone=Europe/Vienna
+renders "the Role names the Leases" 'resourceNames: ["s-k8s-scale-app-rs-re-runlock","s-k8s-scale-app-rs-up-runlock"]' \
+    "${VIGIL[@]}" --set vigil.jobs.re.mode=restart
+renders "a schedule gets its own service" "      up-scheduled:" "${SCHEDULED[@]}"
+renders "both services use one Lease" 'K8S_SCALE_LEASE: "s-k8s-scale-app-rs-up-runlock"' "${SCHEDULED[@]}"
+renders "rolloutCheck of the release" 'K8S_SCALE_ALLOW_OVERLAPPING_ROLLOUT: "true"' \
+    "${VIGIL[@]}" --set vigil.jobs.re.mode=restart --set rolloutCheck=false
+renders "rolloutCheck of a job" 'K8S_SCALE_ALLOW_OVERLAPPING_ROLLOUT: "true"' \
+    "${VIGIL[@]}" --set vigil.jobs.re.mode=restart --set vigil.jobs.re.rolloutCheck=false
+renders "several vigil replicas" "replicas: 3" "${VIGIL[@]}" --set vigil.replicas=3
+accepts "a step with a range" --set target.name=web --set schedule='5-59/15 * * * *'
 
 # Unknown keys, at each level.
 rejects "'bogus'" --set bogus=1
@@ -111,7 +138,18 @@ rejects "termination" --set vigil.openshift.route.termination=edge
 rejects "port" --set vigil.service.port=70000
 rejects "pullPolicy" --set image.pullPolicy=Sometimes
 
+rejects "invalid propertyName 'Up_2'" --set vigil.jobs.Up_2.mode=restart
+rejects "claimTtlSeconds" --set dedupe.claimTtlSeconds=60
+rejects "httpWindowSeconds" --set dedupe.httpWindowSeconds=1
+rejects "timeZone" --set timeZone=
+rejects "'ttl'" --set dedupe.ttl=300
+rejects "@every is not supported" --set vigil.jobs.up.schedule='@every 5m'
+rejects "a step needs a range" --set vigil.jobs.up.schedule='5/15 * * * *'
+rejects "a step needs a range" --set vigil.enabled=false --set schedule='5/15 * * * *'
+rejects "the name up-scheduled is taken" --set vigil.jobs.up.schedule='0 19 * * *' --set vigil.jobs.up-scheduled.mode=restart
+
 # Known keys without an effect.
+rejects "rolloutCheck has no effect with mode scale" --set vigil.jobs.up.rolloutCheck=false
 rejects "replicas has no effect with mode restart" --set vigil.jobs.up.mode=restart
 rejects "scheduleTz has no effect without schedule" --set vigil.jobs.up.scheduleTz=UTC
 

@@ -200,6 +200,9 @@ jobs:
       - name: Check chart values schema
         run: tests/chart/run.sh
 
+      - name: Check Kustomize overlays
+        run: tests/kustomize/run.sh
+
       - name: Package chart
         run: |
           mkdir -p /tmp/charts

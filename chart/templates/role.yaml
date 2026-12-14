@@ -17,4 +17,9 @@ rules:
     resources: ["{{ $kind }}s/scale"]
     verbs: ["get", "patch", "update"]
   {{- end }}
+  # run coordination: one Lease per job
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: {{ include "k8s-scale-app-rs.leaseNames" . }}
+    verbs: ["get", "update"]
 {{- end }}

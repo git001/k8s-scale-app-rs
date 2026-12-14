@@ -41,6 +41,10 @@
     "schedule": {
       "type": "string"
     },
+    "timeZone": {
+      "type": "string",
+      "minLength": 1
+    },
     "suspend": {
       "type": "boolean"
     },
@@ -85,6 +89,33 @@
         },
         "dryRun": {
           "type": "boolean"
+        }
+      }
+    },
+    "rolloutCheck": {
+      "type": "boolean"
+    },
+    "dedupe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "annotationPrefix": {
+          "type": "string",
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+        },
+        "claimTtlSeconds": {
+          "type": "integer",
+          "minimum": 120
+        },
+        "historySize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "httpWindowSeconds": {
+          "type": "integer",
+          "minimum": 5
         }
       }
     },
@@ -164,6 +195,10 @@
         "enabled": {
           "type": "boolean"
         },
+        "replicas": {
+          "type": "integer",
+          "minimum": 1
+        },
         "image": {
           "type": "object",
           "additionalProperties": false,
@@ -181,6 +216,10 @@
         },
         "jobs": {
           "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+            "maxLength": 63
+          },
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
@@ -209,6 +248,9 @@
               },
               "scheduleTz": {
                 "type": "string"
+              },
+              "rolloutCheck": {
+                "type": "boolean"
               }
             }
           }

@@ -12,3 +12,8 @@ rules:
   - apiGroups: ["apps"]
     resources: ["statefulsets/scale"]
     verbs: ["get", "patch", "update"]
+  # run coordination
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["k8s-scale-app-rs-runlock"]
+    verbs: ["get", "update"]

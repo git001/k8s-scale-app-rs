@@ -53,6 +53,11 @@ fn an_invalid_setting_is_a_usage_error() {
             "--dedupe-history-size",
         ),
         (
+            "K8S_SCALE_DEDUPE_CLAIM_TTL_SECONDS",
+            "119",
+            "--dedupe-claim-ttl-seconds",
+        ),
+        (
             "K8S_SCALE_DEDUPE_CLAIM_TTL",
             "300",
             "unknown environment variable",

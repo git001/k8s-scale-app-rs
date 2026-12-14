@@ -11,7 +11,7 @@ kubectl apply -k kustomize/overlays/dev    # apply them
 
 ```
 kustomize/
-├── base/                      CronJob, runs "scale"
+├── base/                      CronJob, runs "scale", and its Lease
 ├── components/
 │   ├── serviceaccount/        creates the ServiceAccount "deploy"
 │   ├── rbac/                  Role and RoleBinding for Deployments
@@ -23,7 +23,8 @@ kustomize/
     └── prod/
 ```
 
-The base contains only the CronJob. An overlay adds the components that it needs, and patches the
+The base contains the CronJob and the Lease for the
+[run coordination](08-run-coordination.md#run-coordination). An overlay adds the components that it needs, and patches the
 schedule and the environment. The base sets the image to the release that the manifests belong to; an
 overlay can set another tag with `images`.
 
@@ -37,6 +38,11 @@ Without the component `serviceaccount`, the ServiceAccount `deploy` has to exist
 
 The overlays are examples. Before the first use, set the namespace, the schedule and the target:
 `my-app` and the replica counts are placeholders.
+
+An own overlay needs the `replacements` of the examples. They copy the schedule and the time zone
+of the CronJob into the environment of the tool; without them, every run ends with exit code 2. A
+`namePrefix` or `nameSuffix` does not change the name of the Lease in the environment and in the
+Role, so do not use them.
 
 ## Restart instead of scale
 

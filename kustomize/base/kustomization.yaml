@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# Base contains only the CronJob. ServiceAccount and RBAC are opt-in via
+# Base contains the CronJob and its Lease. ServiceAccount and RBAC are opt-in via
 # components — include them from an overlay when needed:
 #   - components/serviceaccount  → creates the "deploy" ServiceAccount
 #   - components/rbac            → creates Role + RoleBinding
@@ -16,6 +16,7 @@ labels:
 
 resources:
   - cronjob.yaml
+  - lease.yaml
 
 # The release these manifests belong to. An overlay can set another tag.
 images:
