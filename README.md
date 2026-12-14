@@ -117,8 +117,8 @@ Two variants live side by side. Both share the same builder stage but differ in 
 
 | File                                  | Base image                            | Tag suffix   | Size    | Contains |
 |---------------------------------------|---------------------------------------|--------------|---------|----------|
-| [Containerfile](Containerfile)        | `registry.access.redhat.com/ubi10/ubi-micro` | (none) | ~35 MB  | Binary + CA trust store + `/licenses/` — no package manager, no `curl`/`dig` |
-| [Containerfile.debug](Containerfile.debug) | `registry.access.redhat.com/ubi10/ubi-minimal` | `-debug` | ~115 MB | Everything above + `bash`, `curl`, `bind-utils` (`dig`) |
+| [Containerfile](Containerfile)        | `registry.access.redhat.com/ubi10/ubi-micro` | (none) | ~40 MB  | Binary + CA trust store + time zones + `/licenses/` — no package manager, no `curl`/`dig` |
+| [Containerfile.debug](Containerfile.debug) | `registry.access.redhat.com/ubi10/ubi-minimal` | `-debug` | ~120 MB | Everything above + `bash`, `curl`, `bind-utils` (`dig`) |
 
 Local build:
 
@@ -129,6 +129,8 @@ podman build -t ghcr.io/git001/k8s-scale-app-rs:local .
 # Debug variant:
 podman build -f Containerfile.debug -t ghcr.io/git001/k8s-scale-app-rs:local-debug .
 ```
+
+The base images are fixed to a version and a digest. `make base-images` sets them to the current versions, e.g. before a release. It needs `skopeo`.
 
 Both images run as UID `1001` and generate a `LICENSES.txt` bundle from `cargo-about` during build. The bundle plus the project `LICENSE` are placed under `/licenses/` inside the image (the path Red Hat expects for UBI compliance).
 

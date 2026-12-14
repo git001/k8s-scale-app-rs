@@ -35,8 +35,8 @@ Kustomize base take the namespace from the pod.
 
 | Image | Contents |
 |-----------------------------------|---------------------------------------|
-| `ghcr.io/git001/k8s-scale-app-rs:<tag>` | the binary and the CA trust store on UBI 10 micro, about 35 MB |
-| `ghcr.io/git001/k8s-scale-app-rs:<tag>-debug` | the same on UBI 10 minimal, with `bash`, `curl` and `dig`, about 115 MB |
+| `ghcr.io/git001/k8s-scale-app-rs:<tag>` | the binary, the CA trust store and the time zones on UBI 10 micro, about 40 MB |
+| `ghcr.io/git001/k8s-scale-app-rs:<tag>-debug` | the same on UBI 10 minimal, with `bash`, `curl` and `dig`, about 120 MB |
 
 Both run as UID 1001. The images are signed; the [README](../../README.md#verifying-a-published-image)
 shows how to verify them.

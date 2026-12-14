@@ -5,7 +5,8 @@
 # debugging use Containerfile.debug (contains bash/curl/dig).
 
 # ---- Build stage --------------------------------------------------------
-FROM docker.io/library/rust:1.100 AS builder
+# "make base-images" raises the tags and digests of all FROM lines.
+FROM docker.io/library/rust:1.100.1@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS builder
 
 WORKDIR /build
 
@@ -38,22 +39,24 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cp target/release/k8s-scale-app-rs /out/k8s-scale-app-rs && \
     strip /out/k8s-scale-app-rs
 
-# ---- ca-certificates source stage ---------------------------------------
-# ubi10-micro ships without ca-certificates. Pull them from ubi-minimal so
-# TLS to arbitrary APIs (KUBECONFIG use-case) works. The in-cluster CA is
-# still mounted from the ServiceAccount secret at runtime.
-FROM registry.access.redhat.com/ubi10/ubi-minimal:latest AS ca-source
-RUN microdnf install -y ca-certificates && microdnf clean all
+# ---- Source stage for ca-certificates and tzdata ------------------------
+# ubi10-micro ships without both. The CA certificates are for TLS to arbitrary
+# APIs (KUBECONFIG use-case); the in-cluster CA is still mounted from the
+# ServiceAccount secret at runtime. In vigil mode, vigild runs in this image
+# and needs the time zones for scheduleTz.
+FROM registry.access.redhat.com/ubi10/ubi-minimal:10.3-1797228972@sha256:5d4c239582d5bb9e080ccc7f766330852edd66c3dc43dcb0f7c1d4ab39055b51 AS data-source
+RUN microdnf install -y ca-certificates tzdata && microdnf clean all
 
 # ---- Runtime stage (distroless via ubi10-micro) -------------------------
-FROM registry.access.redhat.com/ubi10/ubi-micro:latest
+FROM registry.access.redhat.com/ubi10/ubi-micro:10.3-1796805101@sha256:ac15ee06158c6e68d17dafba8725ffd865d06fa7f809e3ff62d87342d16709c5
 
 LABEL org.opencontainers.image.source="https://github.com/git001/k8s-scale-app-rs" \
       org.opencontainers.image.title="k8s-scale-app-rs" \
       org.opencontainers.image.description="Set Kubernetes Deployment replicas via the Kubernetes API (distroless)" \
       org.opencontainers.image.licenses="MIT"
 
-COPY --from=ca-source /etc/pki /etc/pki
+COPY --from=data-source /etc/pki /etc/pki
+COPY --from=data-source /usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=builder /out/k8s-scale-app-rs /usr/local/bin/k8s-scale-app-rs
 COPY --from=builder /out/licenses/LICENSES.txt /licenses/LICENSES.txt
 COPY LICENSE /licenses/LICENSE

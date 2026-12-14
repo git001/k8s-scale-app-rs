@@ -5,7 +5,8 @@
 # troubleshooting inside the pod.
 
 # ---- Build stage --------------------------------------------------------
-FROM docker.io/library/rust:1.100 AS builder
+# "make base-images" raises the tags and digests of all FROM lines.
+FROM docker.io/library/rust:1.100.1@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS builder
 
 WORKDIR /build
 
@@ -39,14 +40,14 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     strip /out/k8s-scale-app-rs
 
 # ---- Runtime stage (debug) ----------------------------------------------
-FROM registry.access.redhat.com/ubi10/ubi-minimal:latest
+FROM registry.access.redhat.com/ubi10/ubi-minimal:10.3-1797228972@sha256:5d4c239582d5bb9e080ccc7f766330852edd66c3dc43dcb0f7c1d4ab39055b51
 
 LABEL org.opencontainers.image.source="https://github.com/git001/k8s-scale-app-rs" \
       org.opencontainers.image.title="k8s-scale-app-rs-debug" \
       org.opencontainers.image.description="Set Kubernetes Deployment replicas via the Kubernetes API (debug variant with bash/curl/dig)" \
       org.opencontainers.image.licenses="MIT"
 
-RUN microdnf install -y ca-certificates bash curl bind-utils && \
+RUN microdnf install -y ca-certificates tzdata bash curl bind-utils && \
     microdnf clean all && \
     rm -rf /var/cache/yum
 

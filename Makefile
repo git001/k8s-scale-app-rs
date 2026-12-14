@@ -1,10 +1,13 @@
-# Builds the diagrams and PDFs of the documentation. The results are committed.
+# Builds the diagrams and PDFs of the documentation, and raises the base images.
+# The results are committed.
 #
 #   make            diagrams and PDFs, only what changed
 #   make diagrams   docs/diagrams/*.dot -> docs/images/*.svg
 #   make pdf        docs/manual/*.md    -> docs/pdf/manual.pdf, one PDF of all chapters
 #                   docs/design/*.md    -> docs/pdf/*.pdf
 #   make clean-docs remove the results
+#   make base-images  set the base images in the Containerfiles to the current
+#                     versions and digests (needs skopeo)
 #
 # Needs Graphviz (dot), pandoc, typst and the fonts IBM Plex Sans and Mono, on
 # Fedora: dnf install ibm-plex-sans-fonts ibm-plex-mono-fonts
@@ -27,7 +30,7 @@ CHAPTERS := $(sort $(wildcard docs/manual/[0-9]*.md))
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
 PDFS := docs/pdf/manual.pdf $(patsubst docs/design/%.md,docs/pdf/%.pdf,$(wildcard docs/design/*.md))
 
-.PHONY: docs diagrams pdf clean-docs fonts
+.PHONY: docs diagrams pdf clean-docs fonts base-images
 .DELETE_ON_ERROR:
 
 docs: diagrams pdf
@@ -58,3 +61,6 @@ docs/pdf/%.pdf: docs/design/%.md $(PANDOC_FILES) $(SVGS) Makefile | fonts
 
 clean-docs:
 	rm -f $(SVGS) $(PDFS)
+
+base-images:
+	scripts/base-images.sh

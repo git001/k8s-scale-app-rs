@@ -39,6 +39,8 @@ vigil:
       replicas: 3
       name: scheduled
       schedule: "* * * * *"
+      # Not UTC: this needs the time zone database in the image.
+      scheduleTz: Europe/Vienna
   identities:
     ci:
       access: write

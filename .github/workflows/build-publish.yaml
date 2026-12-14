@@ -127,6 +127,10 @@ jobs:
           docker run --rm "$IMAGE" --version
           docker run --rm "$IMAGE" scale --help > /dev/null
           docker run --rm "$IMAGE" restart --help > /dev/null
+          # vigild needs the time zones for scheduleTz.
+          CONTAINER="$(docker create "$IMAGE")"
+          docker cp "$CONTAINER:/usr/share/zoneinfo/Europe/Vienna" - > /dev/null
+          docker rm "$CONTAINER" > /dev/null
 
       # ---- Signing & attestation -----------------------------------------
       - name: Install cosign
