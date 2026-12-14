@@ -1,55 +1,58 @@
 # k8s-scale-app-rs
 
-Small Rust CLI that either **scales** a Kubernetes Deployment or StatefulSet to a fixed replica count **or** triggers a **rolling restart** on it, via the Kubernetes API. Designed to run as a `CronJob`, deployable via Helm **or** Kustomize. With the Helm chart it can also be [triggered over HTTPS through vigil](#trigger-over-https-with-vigil).
+Small Rust CLI that does one of two things to a Kubernetes Deployment or StatefulSet, via the Kubernetes API:
 
-- Scale mode uses the `scale` subresource → minimal RBAC footprint
-- Restart mode patches `spec.template.metadata.annotations["kubectl.kubernetes.io/restartedAt"]` — same mechanism as `kubectl rollout restart`
-- Configuration via environment variables, overridable by CLI flags
-- Optional server-side dry-run
-- Optional extra CA chain for the cluster API (e.g. corporate CA), provided via ConfigMap
-- Namespace is read at runtime from the pod via the Downward API — the CronJob always acts on a deployment in its own namespace
+- **scale** it to a fixed replica count
+- **restart** it with a rolling restart, like `kubectl rollout restart`
 
-Introductory write-up: [k8s-scale-app-rs: Scale or Restart a Kubernetes Deployment from a CronJob](https://blog.none.at/blog/2026/2026-07-06-k8s-scale-app-rs/) on blog.none.at.
+There are two ways to run it in the cluster:
 
-Follow-up on the HTTPS trigger, the Gateway API and StatefulSets: [k8s-scale-app-rs 1.1: Trigger Scale and Restart Jobs over HTTPS with vigil, mTLS and the Gateway API](https://blog.none.at/blog/2026/2026-11-09-k8s-scale-app-rs/).
+- as a **CronJob**, deployed with Helm or Kustomize
+- **over HTTPS**, through [vigil](https://github.com/git001/vigil-rs), deployed with Helm
 
-## Requirements
+![What starts the tool and what it acts on](docs/images/overview.svg)
 
-| Tool         | Version                                                                   |
-|--------------|---------------------------------------------------------------------------|
-| Rust         | 1.99 (edition 2024)                                                       |
-| Container    | UBI 10 micro runtime (default) or UBI 10 minimal (`-debug`), `rust:1.99` builder |
-| Kubernetes   | API ≥ v1.30 (k8s-openapi `v1_34` feature)                                 |
-| Helm         | v4                                                                        |
-| kustomize    | ≥ v5 (`kubectl kustomize` works)                                          |
-| cosign       | v3 (only for verifying published images / attestations)                   |
+Features:
 
-## CLI
+- Minimal RBAC: `scale` uses the `scale` subresource, and the Role is limited to one namespace
+- Server-side dry run
+- Unknown settings are errors, so a typo cannot turn a dry run into a real change
+- Optional extra CA chain for the cluster API, e.g. a corporate CA
+- Signed images and chart, with SBOM and SLSA provenance for the images
 
-Two subcommands, sharing the same common arguments:
+## Quick start
 
+Scale `my-app` to 0 every weekday at 19:00:
+
+```bash
+helm install scale-my-app oci://ghcr.io/git001/charts/k8s-scale-app-rs \
+  --namespace my-app-dev \
+  --set schedule="0 19 * * 1-5" \
+  --set target.name=my-app --set target.replicas=0 \
+  --set serviceAccount.create=true
 ```
-k8s-scale-app-rs scale   --name <NAME> [--kind <KIND>] --replicas <N> [--dry-run] [--extra-ca-bundle <PATH>]
-k8s-scale-app-rs restart --name <NAME> [--kind <KIND>]                [--dry-run] [--extra-ca-bundle <PATH>]
-```
 
-Arguments and environment variables:
+Add `--set target.dryRun=true` to try it without a change.
 
-| Flag                  | ENV                          | Subcommand(s)   | Required | Description                                                  |
-|-----------------------|------------------------------|-----------------|----------|--------------------------------------------------------------|
-| `--name`              | `K8S_SCALE_NAME`             | scale, restart  | yes      | Name of the workload                                         |
-| `--deployment`        | `K8S_SCALE_DEPLOYMENT`       | scale, restart  | instead of `--name` | Same as `--name`, for existing configurations     |
-| `--kind`              | `K8S_SCALE_KIND`             | scale, restart  | no       | `deployment` (default) or `statefulset`                      |
-| `--namespace`         | `K8S_SCALE_NAMESPACE`        | scale, restart  | yes      | Namespace (set by Downward API in the CronJob)               |
-| `--replicas`          | `K8S_SCALE_REPLICAS`         | scale           | yes      | Target replica count (≥ 0)                                   |
-| `--dry-run`           | `K8S_SCALE_DRY_RUN`          | scale, restart  | no       | Server-side dry-run; no changes persisted                    |
-| `--extra-ca-bundle`   | `K8S_SCALE_EXTRA_CA_BUNDLE`  | scale, restart  | no       | Path to PEM file with additional CAs (chain is merged)       |
+## Documentation
 
-Unknown settings stop the tool with exit code 2, so a typo cannot go unnoticed: `K8S_SCALE_DRY_RUNN=true` would otherwise turn a dry run into a real change. This covers flags and every `K8S_SCALE_*` variable that is not in the table. The variables Kubernetes sets for a Service, such as `K8S_SCALE_APP_RS_SERVICE_HOST`, are allowed.
+The manual is also available as one [PDF](docs/pdf/manual.pdf).
 
-`RUST_LOG` controls the log level (`info`, `debug`, …).
+| Chapter | Content |
+|---------|---------|
+| [Overview](docs/manual/01-overview.md) | Ways to run the tool, requirements, images |
+| [Command line](docs/manual/02-command-line.md) | Options, environment variables, exit codes |
+| [Deploy with Helm](docs/manual/03-helm.md) | CronJob, important values |
+| [Trigger over HTTPS with vigil](docs/manual/04-vigil.md) | Jobs, identities, OpenShift Route, Gateway API |
+| [Deploy with Kustomize](docs/manual/05-kustomize.md) | Base, components, overlays |
+| [Extra CA chain](docs/manual/06-extra-ca.md) | Trust a corporate CA |
+| [RBAC](docs/manual/07-rbac.md) | What the Role allows |
+
+Blog posts: [k8s-scale-app-rs: Scale or Restart a Kubernetes Deployment from a CronJob](https://blog.none.at/blog/2026/2026-07-06-k8s-scale-app-rs/) and [k8s-scale-app-rs 1.1: Trigger Scale and Restart Jobs over HTTPS with vigil, mTLS and the Gateway API](https://blog.none.at/blog/2026/2026-11-09-k8s-scale-app-rs/).
 
 ## Build locally
+
+Needs Rust 1.100 (edition 2024). The Kubernetes API types are those of the k8s-openapi feature `v1_34`.
 
 ```bash
 cargo build --release
@@ -129,203 +132,17 @@ podman build -f Containerfile.debug -t ghcr.io/git001/k8s-scale-app-rs:local-deb
 
 Both images run as UID `1001` and generate a `LICENSES.txt` bundle from `cargo-about` during build. The bundle plus the project `LICENSE` are placed under `/licenses/` inside the image (the path Red Hat expects for UBI compliance).
 
-## Deploy with Helm
+## Build the documentation
 
 ```bash
-helm install scale-dev chart \
-  --namespace my-app-dev \
-  -f chart/values-dev.yaml
+make
 ```
 
-Values layering: `chart/values.yaml` is always loaded as the default; `-f values-{stage}.yaml` overrides individual keys.
-
-[chart/values.schema.json](chart/values.schema.json) rejects unknown keys and wrong values, for example `at '/target': additional properties 'nmae' not allowed`. `helm --skip-schema-validation` turns this off.
-
-Per-stage example overrides:
-
-- [chart/values-dev.yaml](chart/values-dev.yaml)
-- [chart/values-preprod.yaml](chart/values-preprod.yaml)
-- [chart/values-prod.yaml](chart/values-prod.yaml)
-
-Important toggles in `values.yaml`:
-
-| Key                         | Description                                                                  |
-|-----------------------------|------------------------------------------------------------------------------|
-| `mode`                      | `scale` (default) or `restart` — selects the subcommand                       |
-| `target.name`               | Required — name of the workload to act on (older name: `target.deployment`)  |
-| `target.kind`               | `deployment` (default) or `statefulset`; RBAC covers only the kinds in use   |
-| `target.replicas`           | Target replica count (only used when `mode: scale`)                          |
-| `target.dryRun`             | Dry-run mode                                                                 |
-| `schedule`                  | Cron schedule of the CronJob                                                 |
-| `serviceAccount.create`     | Create the `deploy` ServiceAccount or assume it already exists               |
-| `rbac.create`               | Create the namespace-scoped Role + RoleBinding                               |
-| `extraCA.enabled`           | Mount an additional CA chain into the trust store                            |
-| `extraCA.existingConfigMap` | Reference an existing ConfigMap (alternative: inline `extraCA.bundle`)       |
-| `image.tag`                 | Container tag (empty → `Chart.AppVersion`)                                   |
-| `vigil.enabled`             | Run jobs in one pod with vigil instead of the CronJob, see below             |
-
-## Trigger over HTTPS with vigil
-
-With `vigil.enabled: true` the chart renders a Deployment with one pod, a Service and the layers of [vigil](https://github.com/git001/vigil-rs) instead of the CronJob. Jobs have fixed values, run when they are triggered over HTTPS, and optionally on a schedule. An init container copies `vigild` from `ghcr.io/git001/vigil-rs:4` into the pod, so the application image stays as it is. Available with Helm only.
-
-```yaml
-target:
-  name: my-app
-serviceAccount:
-  create: true
-vigil:
-  enabled: true
-  jobs:
-    scale-up:   { mode: scale, replicas: 3 }
-    scale-down: { mode: scale, replicas: 0, schedule: "0 19 * * 1-5", scheduleTz: Europe/Vienna }
-    restart-db: { mode: restart, kind: statefulset, name: db }
-  identities:
-    ci:  { access: write, basic: { existingSecret: scale-trigger } }
-    ops: { access: write, tls: true }
-  tls:
-    existingSecret: scale-server-tls    # kubernetes.io/tls, e.g. from cert-manager
-    clientCA:
-      existingSecret: scale-client-ca   # key ca.crt, only for tls identities
-```
-
-Secrets are not created by the chart:
-
-```bash
-kubectl create secret generic scale-trigger --from-literal=password-hash="$(openssl passwd -6)"
-kubectl create secret generic scale-client-ca --from-file=ca.crt=client-ca.pem
-```
-
-Trigger a job, with Basic Auth or a client certificate:
-
-```bash
-curl --cacert ca.pem -u ci:"$PASSWORD" -H 'Content-Type: application/json' \
-  -d '{"action":"start","services":["scale-up"]}' https://my-host:8443/v1/services
-
-curl --cacert ca.pem --cert client.pem --key client-key.pem -H 'Content-Type: application/json' \
-  -d '{"action":"start","services":["scale-up"]}' https://my-host:8443/v1/services
-```
-
-Good to know:
-
-- **A failed job also answers HTTP `200`.** The response ends when the run has ended; check `result.status` for `done` or `error`. `curl --fail` is not enough.
-- **The trigger takes no parameters.** A job has fixed values, so define one job per replica count.
-- **`write` covers every job** of the release, including stopping them and `replan`. vigil has no per-service permissions.
-- **Keep one replica.** Scheduled jobs run once per pod, and the target must not be the vigil Deployment itself; the chart rejects that.
-- Runs missed while the pod restarts are not caught up.
-
-### Exposing the API
-
-| Flag | Creates | Basic Auth | Client certificates |
-|------|---------|------------|---------------------|
-| Service only (default) | `ClusterIP` Service, `vigil.service.type` changes it | yes | yes |
-| `vigil.openshift.enabled` | OpenShift `Route`, also leaves `runAsUser` to the namespace | yes | only with `termination: passthrough` (default) |
-| `vigil.gatewayApi.enabled`, `routeType: tls` | `TLSRoute`, TLS passes through to vigild | yes | yes |
-| `vigil.gatewayApi.enabled`, `routeType: http` | `HTTPRoute` and `BackendTLSPolicy` | yes | no: TLS ends at the Gateway |
-
-`vigil.gatewayApi` always needs `parentRefs`. `routeType: tls` needs a TLS listener with `mode: Passthrough` and `hostnames`, because the Gateway routes by the TLS server name. `routeType: http` needs `backendTLS.hostname` (a name in the server certificate) and `backendTLS.caConfigMap` (a ConfigMap with its CA under `ca.crt`), as vigild only speaks HTTPS.
-
-Tested with [tests/k8s/vigil-gateway.sh](tests/k8s/vigil-gateway.sh) through a port-forward to the Gateway's Service, without a cloud load balancer:
-
-| Gateway | `routeType: tls` | `routeType: http` |
-|---------|------------------|-------------------|
-| Envoy Gateway v1.10.0 | Basic Auth, client certificates | Basic Auth |
-| Istio 1.31.4 | Basic Auth, client certificates | Basic Auth |
-| HAProxy Unified Gateway v1.0.10 | Basic Auth, client certificates | **no**: answers 502, it does not apply `BackendTLSPolicy` |
-
-Envoy Gateway was tested with the release state, Istio and HAProxy Unified Gateway with the state before the checks for unknown settings.
-
-## Deploy with Kustomize
-
-```bash
-kubectl apply -k kustomize/overlays/dev
-# or render:
-kubectl kustomize kustomize/overlays/dev
-```
-
-Layout:
-
-```
-kustomize/
-├── base/                         # CronJob only (default args: ["scale"])
-├── components/
-│   ├── serviceaccount/           # opt-in: creates the "deploy" SA
-│   ├── rbac/                     # opt-in: Role + RoleBinding (covers both scale and restart)
-│   ├── rbac-statefulset/         # opt-in: the same for StatefulSets, with K8S_SCALE_KIND=statefulset
-│   └── extra-ca/                 # opt-in: mounts the extra-ca-bundle ConfigMap
-└── overlays/{dev,preprod,prod}/  # patch schedule, image tag, env
-```
-
-Components replace Helm's `if` logic: an overlay only includes what it needs.
-
-To switch a stage to restart mode, patch the container's `args` in the overlay:
-
-```yaml
-# overlays/<stage>/cronjob-patch.yaml
-containers:
-  - name: scaler
-    args: ["restart"]
-```
-
-`K8S_SCALE_REPLICAS` in the pod env is silently ignored by the `restart` subcommand.
-
-| Stage   | components            | configMapGenerator (CA) | mode  |
-|---------|-----------------------|-------------------------|-------|
-| dev     | serviceaccount + rbac | template, commented out | scale |
-| preprod | rbac                  | template, commented out | scale |
-| prod    | rbac                  | template, commented out | scale |
-
-## Extra CA chain
-
-The CLI merges PEM certificates from `K8S_SCALE_EXTRA_CA_BUNDLE` into `kube::Config.root_cert` **in addition to** the cluster CA from the ServiceAccount token. `pem::parse_many` reads any number of `CERTIFICATE` blocks from a single file.
-
-**Helm:**
-
-```yaml
-extraCA:
-  enabled: true
-  existingConfigMap: corporate-ca-bundle   # OR inline via `bundle:`
-  key: ca-bundle.pem
-  mountPath: /etc/ssl/extra-ca
-```
-
-**Kustomize:** the base CronJob uses no extra CA. Include the `extra-ca` component in an overlay; it mounts a ConfigMap named `extra-ca-bundle` with key `ca-bundle.pem`. Generate the ConfigMap in the same overlay from your PEM file:
-
-```yaml
-components:
-  - ../../components/extra-ca
-
-configMapGenerator:
-  - name: extra-ca-bundle
-    files:
-      - ca-bundle.pem
-    options:
-      disableNameSuffixHash: true
-```
-
-…or pre-create the ConfigMap in the target namespace.
-
-## RBAC
-
-The CronJob's ServiceAccount permissions are kept minimal — one Role covering both modes:
-
-```yaml
-rules:
-  # get:   used in both modes
-  # patch: needed by the "restart" mode to update spec.template.metadata.annotations
-  - apiGroups: ["apps"]
-    resources: ["deployments"]
-    verbs: ["get", "patch"]
-  # scale subresource: used by the "scale" mode
-  - apiGroups: ["apps"]
-    resources: ["deployments/scale"]
-    verbs: ["get", "patch", "update"]
-```
-
-Namespace-scoped — the CronJob can only act on deployments in its **own** namespace.
+This renders [docs/diagrams/](docs/diagrams/) to SVG and the manual to PDF, only what changed. The results are committed, and CI does not build them. It needs Graphviz, [pandoc](https://pandoc.org/), [typst](https://typst.app/) and the fonts IBM Plex Sans and Mono; see the [Makefile](Makefile).
 
 ## Continuous integration
 
-[.github/workflows/build-publish.yaml](.github/workflows/build-publish.yaml) runs three jobs on every push to `main`, every tag `v*`, and (build-only) on pull requests:
+[.github/workflows/build-publish.yaml](.github/workflows/build-publish.yaml) runs on every push to `main`, every tag `v*`, and (build-only) on pull requests:
 
 1. **`test`** — `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --release`. Cluster tests auto-skip in CI.
 2. **`build-image`** — matrix over both Containerfiles. Each variant is built with buildx, pushed to `ghcr.io/git001/k8s-scale-app-rs`, smoke-tested, then:
@@ -333,6 +150,7 @@ Namespace-scoped — the CronJob can only act on deployments in its **own** name
    - has an SPDX-JSON **SBOM** generated with syft attached via `cosign attest --type spdxjson`,
    - has an **SLSA build provenance** attestation pushed with `actions/attest-build-provenance`.
 3. **`publish-chart`** — `helm lint` and `helm package` on every push; OCI push to `oci://ghcr.io/git001/charts` + cosign-sign + SLSA provenance only on tag events (avoids overwrite conflicts on GHCR).
+4. **`release`** — creates the GitHub Release with the packaged chart, only on tag events.
 
 ### Verifying a published image
 

@@ -1,0 +1,20 @@
+# pandoc settings for all PDFs, used by the Makefile.
+# pandoc Markdown. The extensions keep the files readable on GitHub too: the same
+# heading anchors, and lists without a blank line before them.
+# In a table with long rows, the dashes under the header set the column widths.
+from: markdown+gfm_auto_identifiers+lists_without_preceding_blankline
+pdf-engine: typst
+# The first heading becomes the title.
+shift-heading-level-by: -1
+filters:
+  - docs/pandoc/links.lua
+include-in-header:
+  - docs/pandoc/header.typ
+variables:
+  papersize: a4
+  mainfont: IBM Plex Sans
+  codefont: IBM Plex Mono
+  fontsize: 12pt
+  margin:
+    x: 2cm
+    y: 2cm

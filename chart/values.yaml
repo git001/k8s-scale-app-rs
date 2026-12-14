@@ -86,7 +86,7 @@ logLevel: info
 
 # vigil mode: instead of the CronJob, one pod runs vigild, which starts the
 # jobs below when they are triggered over HTTPS or by their schedule.
-# See "Trigger over HTTPS with vigil" in the README.
+# See docs/manual/04-vigil.md.
 vigil:
   enabled: false
 

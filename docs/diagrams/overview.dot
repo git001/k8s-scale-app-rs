@@ -1,0 +1,25 @@
+// What starts the tool, what it does, and what it acts on (release 1.1.0).
+// Manual, chapter 1, and the README.
+digraph overview {
+    rankdir = LR;
+
+    subgraph cluster_frame {
+        color=gray; style=rounded; margin=14;
+
+        cron   [label="CronJob\non a schedule", fillcolor="#e8eef7"];
+        caller [label="HTTPS client\n(password or\nclient certificate)", fillcolor="#e8eef7"];
+        plan   [label="Schedule of\na vigil job", fillcolor="#e8eef7"];
+        vigil  [label="vigild\nin one pod"];
+
+        tool [label="k8s-scale-app-rs\nuses the Kubernetes API", penwidth=2];
+
+        target [label="Deployment or\nStatefulSet", fillcolor="#e3f1e3"];
+
+        cron -> tool;
+        caller -> vigil;
+        plan -> vigil;
+        vigil -> tool [label="starts"];
+        tool -> target [label="scale: sets the\nreplica count"];
+        tool -> target [label="restart: sets\nrestartedAt"];
+    }
+}
