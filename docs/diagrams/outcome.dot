@@ -1,0 +1,36 @@
+// What happens to the claim after the action, and what the next run does.
+// Run coordination, section 6.
+digraph outcome {
+    subgraph cluster_frame {
+        color=gray; style=rounded; margin=14;
+
+        act [label="Claim held:\nsend the PATCH", shape=oval, fillcolor="#e8eef7"];
+        res [label="Result?", shape=diamond, style=filled];
+
+        ok     [label="Success\n2xx"];
+        fail   [label="Definite failure\n4xx, or connection refused"];
+        unsure [label="Maybe applied\ntimeout, 5xx, connection reset"];
+        killed [label="Pod killed\nOOM, eviction, SIGKILL"];
+
+        l_ok     [label="Lease: key to done-keys,\nclaim cleared"];
+        l_fail   [label="Lease: claim cleared,\nkey not done"];
+        l_unsure [label="Lease: claim kept,\nstate ambiguous"];
+        l_killed [label="Lease: claim stays running\nuntil it is stale"];
+
+        e_ok     [label="exit 0", shape=oval, fillcolor="#e3f1e3"];
+        e_fail   [label="exit 70", shape=oval, fillcolor="#f8dede"];
+        e_unsure [label="exit 70", shape=oval, fillcolor="#f8dede"];
+        e_killed [label="no exit code", shape=oval, fillcolor="#f8dede"];
+
+        n_ok     [label="Next run with this key:\nskips", style="rounded,dashed"];
+        n_fail   [label="Next run with this key:\nacts", style="rounded,dashed"];
+        n_unsure [label="Next run of the job:\nrestart verifies, scale acts", style="rounded,dashed"];
+        n_killed [label="Next run of the job:\nexit 75 until the claim is stale,\nthen as for ambiguous", style="rounded,dashed"];
+
+        act -> res;
+        res -> ok;     ok     -> l_ok     -> e_ok     -> n_ok;
+        res -> fail;   fail   -> l_fail   -> e_fail   -> n_fail;
+        res -> unsure; unsure -> l_unsure -> e_unsure -> n_unsure;
+        res -> killed; killed -> l_killed -> e_killed -> n_killed;
+    }
+}

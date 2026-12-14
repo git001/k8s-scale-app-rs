@@ -1,4 +1,4 @@
-// What starts the tool, what it does, and what it acts on (release 1.1.0).
+// What starts the tool, what it does, and what it acts on.
 // Manual, chapter 1, and the README.
 digraph overview {
     rankdir = LR;
@@ -9,7 +9,7 @@ digraph overview {
         cron   [label="CronJob\non a schedule", fillcolor="#e8eef7"];
         caller [label="HTTPS client\n(password or\nclient certificate)", fillcolor="#e8eef7"];
         plan   [label="Schedule of\na vigil job", fillcolor="#e8eef7"];
-        vigil  [label="vigild\nin one pod"];
+        vigil  [label="vigild\nin one or more pods"];
 
         tool [label="k8s-scale-app-rs\nuses the Kubernetes API", penwidth=2];
 

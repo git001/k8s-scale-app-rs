@@ -44,6 +44,7 @@ The schedule is in UTC unless you set `timeZone`.
 | `rbac.create` | Create the Role and RoleBinding, see [RBAC](07-rbac.md#rbac) |
 | `extraCA.enabled` | Mount an additional CA chain, see [Extra CA chain](06-extra-ca.md#extra-ca-chain) |
 | `image.tag` | Image tag. Empty: the version of the chart |
+| `resources` | Requests and limits of the pod, see [Resources](01-overview.md#resources) |
 | `vigil.enabled` | Run jobs in one pod with vigil instead of the CronJob, see [Trigger over HTTPS with vigil](04-vigil.md#trigger-over-https-with-vigil) |
 
 ## Wrong values are rejected

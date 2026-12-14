@@ -41,7 +41,7 @@ The manual is also available as one [PDF](docs/pdf/manual.pdf).
 
 | Chapter | Content |
 |---------|---------|
-| [Overview](docs/manual/01-overview.md) | Ways to run the tool, requirements, images |
+| [Overview](docs/manual/01-overview.md) | Ways to run the tool, requirements, images, resources and quota |
 | [Command line](docs/manual/02-command-line.md) | Options, environment variables, exit codes |
 | [Deploy with Helm](docs/manual/03-helm.md) | CronJob, important values |
 | [Trigger over HTTPS with vigil](docs/manual/04-vigil.md) | Jobs, identities, OpenShift Route, Gateway API |
@@ -49,6 +49,8 @@ The manual is also available as one [PDF](docs/pdf/manual.pdf).
 | [Extra CA chain](docs/manual/06-extra-ca.md) | Trust a corporate CA |
 | [RBAC](docs/manual/07-rbac.md) | What the Role allows |
 | [Run coordination](docs/manual/08-run-coordination.md) | Why each run acts once, failures, running a job again |
+
+Design: [run coordination](docs/design/run-coordination.md) explains why it works this way.
 
 Blog posts: [k8s-scale-app-rs: Scale or Restart a Kubernetes Deployment from a CronJob](https://blog.none.at/blog/2026/2026-07-06-k8s-scale-app-rs/) and [k8s-scale-app-rs 1.1: Trigger Scale and Restart Jobs over HTTPS with vigil, mTLS and the Gateway API](https://blog.none.at/blog/2026/2026-11-09-k8s-scale-app-rs/).
 
@@ -105,9 +107,15 @@ Coverage needs `cargo-llvm-cov` and the `llvm-tools` rustup component. A coverag
 
 [tests/chart/run.sh](tests/chart/run.sh) needs Helm, but no cluster. It renders the shipped values files and checks that unknown keys and wrong values are rejected. [tests/kustomize/run.sh](tests/kustomize/run.sh) does the same for the Kustomize overlays and needs `kubectl`.
 
-### vigil mode on a cluster
+### Tests on a cluster
 
-[tests/k8s/vigil.sh](tests/k8s/vigil.sh) installs the chart in vigil mode and triggers jobs over HTTPS. It creates and removes the namespace `k8s-scale-vigil-test`.
+These scripts install the chart on the cluster in `KUBECONFIG`. Each one creates and removes its own namespace.
+
+| Script | What it covers | Namespace |
+|--------|----------------|-----------|
+| [vigil.sh](tests/k8s/vigil.sh) | vigil mode: jobs over HTTPS, identities, a schedule, RBAC | `k8s-scale-vigil-test` |
+| [cronjob.sh](tests/k8s/cronjob.sh) | Run coordination with Jobs: duplicates, killed runs, rollouts, Helm upgrades | `k8s-scale-cronjob-test` |
+| [vigil-replicas.sh](tests/k8s/vigil-replicas.sh) | Run coordination with three vigil pods, takes about 25 minutes | `k8s-scale-replicas-test` |
 
 ```bash
 KUBECONFIG=~/.kube/test-cluster.yml tests/k8s/vigil.sh

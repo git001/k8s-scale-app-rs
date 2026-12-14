@@ -52,7 +52,8 @@ Rarely needed:
 - `--dedupe-http-window-seconds`, `K8S_SCALE_DEDUPE_HTTP_WINDOW_SECONDS`: time window for `--trigger
   api`, default 30, at least 5.
 
-`RUST_LOG` sets the log level, for example `info` (default) or `debug`.
+`RUST_LOG` sets the log level, for example `info` (default) or `debug`. All messages are lines with a
+timestamp on stderr; errors appear at any log level.
 
 ## Unknown settings
 

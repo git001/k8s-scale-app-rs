@@ -1,0 +1,46 @@
+// The decision before the action: act, skip, wait or take over.
+// Run coordination, sections 5 to 7.
+digraph claim {
+    subgraph cluster_frame {
+        color=gray; style=rounded; margin=40;
+
+        start [label="Run key computed", shape=oval, fillcolor="#e8eef7"];
+        get   [label="GET Lease"];
+        done  [label="Key in done-keys,\nand no --force?", shape=diamond, style=filled];
+        claim [label="Claim in the\nLease of the job?", shape=diamond, style=filled];
+        verify [label="restart: is the key of the\nclaim on the target?", shape=diamond, style=filled];
+        wait  [label="Wait with backoff,\nthen read again"];
+        put   [label="PUT Lease: claim with\nkey, holder, state running"];
+        rollout [label="restart: rollout of the\ntarget in progress?", shape=diamond, style=filled];
+        record [label="That run was applied:\nkey of the claim to done-keys"];
+        same   [label="Key of this run,\nand no --force?", shape=diamond, style=filled];
+        clear  [label="Clear the claim"];
+
+        act    [label="Run the action\n(see outcome diagram)", shape=oval, fillcolor="#e3f1e3"];
+        skip   [label="Skip\nexit 0", shape=oval, fillcolor="#e3f1e3"];
+        noperm [label="Lease missing or\nnot permitted\nexit 77", shape=oval, fillcolor="#f8dede"];
+        busy   [label="Busy\nexit 75", shape=oval, fillcolor="#fbeccb"];
+
+        start -> get;
+        get -> noperm [label=" 404, 403"];
+        get -> done   [label=" ok"];
+        done -> skip  [label=" yes"];
+        done -> claim [label=" no"];
+        claim -> put    [label=" none, or not stale\n and --force"];
+        claim -> verify [label=" ambiguous\n or stale"];
+        claim -> wait   [label=" running,\n not stale"];
+        verify -> record [label=" yes"];
+        verify -> put    [label=" no,\n or scale"];
+        record -> same;
+        same -> skip [label=" yes"];
+        same -> put  [label=" no"];
+        put -> wait    [label=" 409 Conflict"];
+        put -> rollout [label=" ok"];
+        rollout -> act   [label=" no, or\n check off"];
+        rollout -> clear [label=" yes"];
+        clear -> busy;
+        // Drawn from the top, so that the edge stays inside the frame.
+        get -> wait  [label=" time left", dir=back];
+        wait -> busy [label=" 30 seconds\n used up"];
+    }
+}

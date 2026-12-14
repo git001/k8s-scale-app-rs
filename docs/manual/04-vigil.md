@@ -1,12 +1,30 @@
 # Trigger over HTTPS with vigil
 
 With `vigil.enabled: true` the chart creates no CronJob, but a Deployment and a Service.
-In its pod runs `vigild` from [vigil](https://github.com/git001/vigil-rs), which starts the tool when
-a job is triggered over HTTPS, and optionally on a schedule. The caller needs no access to the
-Kubernetes API. This mode is available with Helm only.
+In its pod runs `vigild`, which starts the tool when a job is triggered over HTTPS, and optionally on
+a schedule. The caller needs no access to the Kubernetes API. This mode is available with Helm only.
 
 > **WARNING: The target must not be the vigil Deployment itself. Scaling it to 0 would stop vigil,
 > and nothing could scale it up again. The chart rejects such a job.**
+
+## What vigil is
+
+[vigil](https://github.com/git001/vigil-rs) is a service supervisor for containers, written in Rust by
+the same author as this tool. Its daemon `vigild` is the first process in the container: it starts and
+stops the configured services, collects their output, and offers an API to control them.
+
+This chart uses these parts of it:
+
+- **Jobs:** each job is a service that runs once when it is started, and at the times of its schedule.
+- **HTTPS API:** it starts a job, and the answer says how the run ended.
+- **Identities:** callers log in with a password or a client certificate.
+- **Reload:** `vigild` reads changed jobs and renewed Secrets without a restart of the pod.
+
+You do not write a configuration for vigil: the chart creates it from `vigil.jobs` and
+`vigil.identities`. The blog post [vigil-rs: A Rust Service Supervisor for
+Containers](https://blog.none.at/blog/2026/2026-03-21-virgil/) explains why vigil exists and how it
+works. It describes the first version; the [repository](https://github.com/git001/vigil-rs) has the
+current documentation.
 
 ## Example
 
