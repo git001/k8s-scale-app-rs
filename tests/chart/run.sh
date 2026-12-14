@@ -42,6 +42,15 @@ rejects() { # the text the message must contain, then the arguments of helm
     fi
 }
 
+# The versions of the tool, the chart and the Kustomize base are the same.
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' "${REPO_ROOT}/Cargo.toml")"
+for found in \
+    "Chart.yaml version: $(sed -n 's/^version: //p' "${CHART}/Chart.yaml")" \
+    "Chart.yaml appVersion: $(sed -n 's/^appVersion: "\(.*\)"/\1/p' "${CHART}/Chart.yaml")" \
+    "kustomize/base newTag: $(sed -n 's/^ *newTag: //p' "${REPO_ROOT}/kustomize/base/kustomization.yaml")"; do
+    if [ "${found##*: }" = "${version}" ]; then pass "${found}"; else fail "${found}, but Cargo.toml has ${version}"; fi
+done
+
 accepts "the defaults" --set target.name=web
 for env in dev preprod prod; do
     accepts "values-${env}.yaml" -f "${CHART}/values-${env}.yaml"

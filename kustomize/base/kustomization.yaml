@@ -17,6 +17,7 @@ labels:
 resources:
   - cronjob.yaml
 
+# The release these manifests belong to. An overlay can set another tag.
 images:
   - name: ghcr.io/git001/k8s-scale-app-rs
-    newTag: latest
+    newTag: 1.1.1

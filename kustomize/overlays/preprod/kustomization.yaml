@@ -23,10 +23,6 @@ components:
 #     options:
 #       disableNameSuffixHash: true
 
-images:
-  - name: ghcr.io/git001/k8s-scale-app-rs
-    newTag: preprod
-
 patches:
   - path: cronjob-patch.yaml
     target:

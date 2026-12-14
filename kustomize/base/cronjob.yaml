@@ -22,7 +22,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: scaler
-              image: ghcr.io/git001/k8s-scale-app-rs:latest
+              image: ghcr.io/git001/k8s-scale-app-rs   # tag: kustomization.yaml
               imagePullPolicy: IfNotPresent
               # Default mode. Override in an overlay by patching args to ["restart"].
               # K8S_SCALE_REPLICAS is ignored when args is "restart".

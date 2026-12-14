@@ -1,6 +1,3 @@
-image:
-  tag: "preprod"
-
 schedule: "0 */2 * * *"
 
 target:

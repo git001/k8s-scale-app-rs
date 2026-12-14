@@ -24,7 +24,8 @@ kustomize/
 ```
 
 The base contains only the CronJob. An overlay adds the components that it needs, and patches the
-schedule, the image tag and the environment.
+schedule and the environment. The base sets the image to the release that the manifests belong to; an
+overlay can set another tag with `images`.
 
 | Overlay | Components |
 |---------|------------|
