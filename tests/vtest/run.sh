@@ -61,6 +61,8 @@ if [[ "${COVERAGE}" == false ]]; then
         echo "ERROR: binary not found at ${K8S_SCALE_BIN}; run: cargo build" >&2
         exit 1
     fi
+    # The tool rejects unknown K8S_SCALE_* variables, so it must not see this one.
+    export -n K8S_SCALE_BIN
     run_vtest "${K8S_SCALE_BIN}"
     exit
 fi

@@ -11,7 +11,7 @@
 //! both paths, so we just gate the test on the same signals.
 
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
 const BIN: &str = env!("CARGO_BIN_EXE_k8s-scale-app-rs");
 
@@ -42,6 +42,19 @@ fn spawn_cli() -> Command {
     Command::new(BIN)
 }
 
+/// The API server has to answer that the Deployment does not exist. A plain
+/// "not found" is not enough: without a usable kubeconfig, the error says
+/// "environment variable not found".
+fn assert_answered_not_found(out: &Output) {
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let answer = format!("deployments.apps \"{NONEXISTENT_DEPLOYMENT}\" not found");
+    assert!(!out.status.success(), "expected a non-zero exit code");
+    assert!(
+        stderr.contains(&answer),
+        "expected the answer {answer:?}, got:\n{stderr}"
+    );
+}
+
 #[test]
 fn scale_dry_run_against_nonexistent_returns_not_found() {
     if !cluster_available() {
@@ -60,15 +73,7 @@ fn scale_dry_run_against_nonexistent_returns_not_found() {
         ])
         .output()
         .expect("run scale");
-    assert!(
-        !out.status.success(),
-        "expected non-zero exit for nonexistent deployment"
-    );
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("NotFound") || stderr.to_lowercase().contains("not found"),
-        "expected NotFound error, got:\n{stderr}"
-    );
+    assert_answered_not_found(&out);
 }
 
 #[test]
@@ -87,12 +92,7 @@ fn restart_dry_run_against_nonexistent_returns_not_found() {
         ])
         .output()
         .expect("run restart");
-    assert!(!out.status.success());
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("NotFound") || stderr.to_lowercase().contains("not found"),
-        "expected NotFound error, got:\n{stderr}"
-    );
+    assert_answered_not_found(&out);
 }
 
 #[test]
@@ -110,10 +110,5 @@ fn scale_dry_run_via_env_vars_reaches_cluster() {
         .env("K8S_SCALE_DRY_RUN", "true")
         .output()
         .expect("run scale");
-    assert!(!out.status.success());
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("NotFound") || stderr.to_lowercase().contains("not found"),
-        "expected NotFound error, got:\n{stderr}"
-    );
+    assert_answered_not_found(&out);
 }
