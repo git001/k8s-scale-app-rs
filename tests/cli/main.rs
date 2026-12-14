@@ -7,6 +7,7 @@ mod args;
 mod coordination;
 mod env;
 mod help;
+mod log;
 
 use std::process::{Command, Output};
 

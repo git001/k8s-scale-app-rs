@@ -72,5 +72,5 @@ impl RunLock {
 /// Logs that the outcome is not in the Lease. The claim stays, and the next run
 /// after its end looks at the target.
 pub fn warn_not_recorded(failure: &Failure, outcome: Outcome) {
-    warn!(outcome = ?outcome, error = %format!("{:#}", failure.error), "cannot record the outcome in the Lease");
+    warn!(outcome = ?outcome, error = %failure.message(), "cannot record the outcome in the Lease");
 }

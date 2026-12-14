@@ -29,6 +29,19 @@ impl Failure {
         }
     }
 
+    /// The error and its causes. Many errors repeat the text of their cause.
+    pub fn message(&self) -> String {
+        let mut message = String::new();
+        for cause in self.error.chain().map(ToString::to_string) {
+            if message.is_empty() {
+                message = cause;
+            } else if !message.contains(&cause) {
+                message = format!("{message}: {cause}");
+            }
+        }
+        message
+    }
+
     pub fn api(error: CallError, context: String) -> Self {
         Failure::new(EXIT_API, anyhow::Error::new(error).context(context))
     }
@@ -50,7 +63,10 @@ pub enum CallError {
 impl std::fmt::Display for CallError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CallError::Kube(error) => error.fmt(f),
+            CallError::Kube(error) => match error.as_ref() {
+                kube::Error::Api(status) => write!(f, "{} ({})", status.message, status.code),
+                error => error.fmt(f),
+            },
             CallError::Timeout => write!(f, "no answer within {} seconds", CALL_TIMEOUT.as_secs()),
         }
     }
@@ -59,8 +75,8 @@ impl std::fmt::Display for CallError {
 impl std::error::Error for CallError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            CallError::Kube(error) => error.source(),
-            CallError::Timeout => None,
+            CallError::Kube(error) if self.status().is_none() => error.source(),
+            _ => None,
         }
     }
 }

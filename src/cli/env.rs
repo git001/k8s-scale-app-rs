@@ -2,6 +2,7 @@ use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser};
 
 use super::Cli;
+use crate::log;
 
 /// Parses the command line and refuses unknown `K8S_SCALE_*` variables. They
 /// come first, because `K8S_SCALE_REPLICA` is the cause of a missing `--replicas`.
@@ -11,7 +12,17 @@ pub fn parse_cli() -> Cli {
     if !parsed.as_ref().is_err_and(|e| !e.use_stderr()) {
         reject_unknown_env();
     }
-    parsed.unwrap_or_else(|e| e.exit())
+    parsed.unwrap_or_else(|error| exit(&error))
+}
+
+/// Like `clap::Error::exit`, but a usage error goes to the log.
+fn exit(error: &clap::Error) -> ! {
+    if error.use_stderr() {
+        let message = error.to_string();
+        log::error(message.trim_start_matches("error: "));
+        std::process::exit(error.exit_code());
+    }
+    error.exit()
 }
 
 fn reject_unknown_env() {
@@ -33,7 +44,7 @@ fn reject_unknown_env() {
             unknown.join(", "),
             known.join(", ")
         );
-        command.error(ErrorKind::UnknownArgument, message).exit();
+        exit(&command.error(ErrorKind::UnknownArgument, message));
     }
 }
 

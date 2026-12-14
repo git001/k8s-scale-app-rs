@@ -29,7 +29,7 @@ async fn main() -> ExitCode {
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
-            eprintln!("Error: {:?}", failure.error);
+            log::error(&failure.message());
             ExitCode::from(failure.code)
         }
     }

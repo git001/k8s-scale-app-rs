@@ -99,3 +99,6 @@ pub struct RestartArgs {
     )]
     pub allow_overlapping_rollout: bool,
 }
+
+#[cfg(test)]
+mod tests;
