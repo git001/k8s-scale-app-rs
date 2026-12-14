@@ -22,7 +22,7 @@ Follow-up on the HTTPS trigger, the Gateway API and StatefulSets: [k8s-scale-app
 | Kubernetes   | API ≥ v1.30 (k8s-openapi `v1_34` feature)                                 |
 | Helm         | v4                                                                        |
 | kustomize    | ≥ v5 (`kubectl kustomize` works)                                          |
-| cosign       | v2 (only for verifying published images / attestations)                   |
+| cosign       | v3 (only for verifying published images / attestations)                   |
 
 ## CLI
 
@@ -336,6 +336,8 @@ Namespace-scoped — the CronJob can only act on deployments in its **own** name
 
 ### Verifying a published image
 
+This needs cosign v3; cosign v2 finds no signatures.
+
 ```bash
 IMG=ghcr.io/git001/k8s-scale-app-rs:latest
 IDENTITY='^https://github.com/git001/k8s-scale-app-rs/'
@@ -353,8 +355,8 @@ cosign verify-attestation --type spdxjson \
   --certificate-oidc-issuer "$ISSUER" \
   "$IMG"
 
-# SLSA provenance
-cosign verify-attestation --type slsaprovenance \
+# SLSA provenance (version 1)
+cosign verify-attestation --type slsaprovenance1 \
   --certificate-identity-regexp "$IDENTITY" \
   --certificate-oidc-issuer "$ISSUER" \
   "$IMG"
