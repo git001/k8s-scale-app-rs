@@ -15,8 +15,9 @@ Each run has a key, `<job>:<occurrence>`. The occurrence depends on what starts 
 
 ![Where the occurrence in the run key comes from](../images/run-key.svg)
 
-Before it acts, the tool claims the Lease of the job. Afterwards it records the key there. A run whose
-key is recorded ends with exit code 0 and changes nothing.
+Before it acts, the tool claims the
+[Lease](https://kubernetes.io/docs/concepts/architecture/leases/) of the job. Afterwards it records the
+key there. A run whose key is recorded ends with exit code 0 and changes nothing.
 
 ```bash
 kubectl get lease -n my-app-dev scale-my-app-k8s-scale-app-rs-runlock -o yaml
