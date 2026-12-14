@@ -1,6 +1,17 @@
-vtest "scale: PATCH on the scale subresource, without dry-run"
+vtest "scale: claim the Lease, PATCH on the scale subresource, without dry-run, record the key"
 
 server s1 {
+	rxreq
+	expect req.method == GET
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.method == PUT
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock[?]"
+	expect req.url !~ "dryRun"
+	expect req.body ~ "current-state.:.running"
+	expect req.body ~ "resourceVersion.:.1"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
 	rxreq
 	expect req.method == PATCH
 	expect req.url ~ "^/apis/apps/v1/namespaces/demo/deployments/web/scale[?]"
@@ -9,6 +20,10 @@ server s1 {
 	expect req.http.content-type == "application/merge-patch+json"
 	expect req.body == {{"spec":{"replicas":3}}}
 	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/scale-3.json
+	rxreq
+	expect req.method == PUT
+	expect req.body ~ "done-keys.:..*job:"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
 } -start
 
 # The server listens on a free port; the kubeconfig is the static fixture with that port.
@@ -17,7 +32,8 @@ shell {sed "s/26443/${s1_port}/" ${vtestdir}/fixtures/kubeconfig.yaml > ${tmpdir
 # The replica count in the log comes from the API response.
 shell -match {scale request completed .*replicas=3 dry_run=false} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} scale --deployment web --namespace demo --replicas 3
+	${k8s_scale} scale --deployment web --namespace demo --replicas 3 \
+		--lease lock --job job --trigger api
 }
 
 server s1 -wait

@@ -69,8 +69,8 @@ Three test surfaces, all invoked by `cargo test`:
 
 | Where                | Purpose                                                              | Needs cluster? |
 |----------------------|----------------------------------------------------------------------|----------------|
-| [src/main.rs](src/main.rs) `#[cfg(test)]` | Unit tests for `parse_pem_certificates`               | no             |
-| [tests/cli.rs](tests/cli.rs)              | CLI parsing, validation, help output (subprocess)     | no             |
+| [src/](src/), `tests.rs` of each module   | Unit tests, with a stub of the Kubernetes API         | no             |
+| [tests/cli/](tests/cli/)                  | CLI parsing, validation, help output (subprocess)     | no             |
 | [tests/cluster.rs](tests/cluster.rs)      | Auth + client-build + API roundtrip against real API  | auto-skip      |
 
 Cluster tests auto-skip (they print a `SKIP:` line and pass) unless one of these is true:

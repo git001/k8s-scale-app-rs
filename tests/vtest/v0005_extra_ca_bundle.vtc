@@ -2,8 +2,20 @@ vtest "--extra-ca-bundle: a valid bundle, alone and merged with the kubeconfig C
 
 server s1 -repeat 2 {
 	rxreq
+	expect req.method == GET
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.method == PUT
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock[?]"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
 	expect req.method == PATCH
 	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/scale-3.json
+	rxreq
+	expect req.method == PUT
+	expect req.body ~ "done-keys.:..*job:"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
 } -start
 
 # The server listens on a free port; the kubeconfig is the static fixture with that port.
@@ -13,14 +25,14 @@ shell {sed "s/26443/${s1_port}/" ${vtestdir}/fixtures/kubeconfig-with-ca.yaml > 
 # The kubeconfig has no CA: the bundle becomes the trust store.
 shell -match {merging extra CA certificates into trust store .*count=1} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} scale --deployment web --namespace demo --replicas 3 \
+	${k8s_scale} scale --deployment web --namespace demo --replicas 3 --lease lock --job job --trigger api \
 		--extra-ca-bundle ${vtestdir}/fixtures/ca-bundle.pem
 }
 
 # The kubeconfig has a CA: the bundle is added to it.
 shell -match {merging extra CA certificates into trust store .*count=1} {
 	KUBECONFIG=${tmpdir}/kubeconfig-with-ca \
-	${k8s_scale} scale --deployment web --namespace demo --replicas 3 \
+	${k8s_scale} scale --deployment web --namespace demo --replicas 3 --lease lock --job job --trigger api \
 		--extra-ca-bundle ${vtestdir}/fixtures/ca-bundle.pem
 }
 
@@ -29,18 +41,18 @@ server s1 -wait
 # The server is gone: these must fail on the bundle, not on the connection.
 shell -exit 1 -match {failed to read CA bundle /nonexistent/ca.pem} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} scale --deployment web --namespace demo --replicas 3 \
+	${k8s_scale} scale --deployment web --namespace demo --replicas 3 --lease lock --job job --trigger api \
 		--extra-ca-bundle /nonexistent/ca.pem
 }
 
 shell -exit 1 -match {contains no CERTIFICATE entries} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} scale --deployment web --namespace demo --replicas 3 \
+	${k8s_scale} scale --deployment web --namespace demo --replicas 3 --lease lock --job job --trigger api \
 		--extra-ca-bundle ${vtestdir}/fixtures/no-certificate.pem
 }
 
 shell -exit 1 -match {failed to parse PEM in .*malformed.pem} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} scale --deployment web --namespace demo --replicas 3 \
+	${k8s_scale} scale --deployment web --namespace demo --replicas 3 --lease lock --job job --trigger api \
 		--extra-ca-bundle ${vtestdir}/fixtures/malformed.pem
 }

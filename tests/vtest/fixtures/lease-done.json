@@ -1,0 +1,1 @@
+{"apiVersion":"coordination.k8s.io/v1","kind":"Lease","metadata":{"name":"lock","namespace":"demo","resourceVersion":"1","annotations":{"k8s-scale-app-rs.git001.github.io/done-keys":"[\"job:1\"]"}},"spec":{}}

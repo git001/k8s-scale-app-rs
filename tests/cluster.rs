@@ -20,6 +20,7 @@ const SA_TOKEN_PATH: &str = "/var/run/secrets/kubernetes.io/serviceaccount/token
 /// A deployment name unlikely to exist anywhere. Used for negative-path
 /// tests that verify auth + client work without needing a specific fixture.
 const NONEXISTENT_DEPLOYMENT: &str = "k8s-scale-app-rs-does-not-exist-42";
+const NONEXISTENT_LEASE: &str = "k8s-scale-app-rs-test-nonexistent-lease";
 
 /// Skip helper. Emits a visible SKIP line and returns false when no
 /// credentials are available; returns true when the test should run.
@@ -39,16 +40,20 @@ fn cluster_available() -> bool {
 }
 
 fn spawn_cli() -> Command {
-    Command::new(BIN)
+    let mut cmd = Command::new(BIN);
+    cmd.env("K8S_SCALE_LEASE", NONEXISTENT_LEASE)
+        .env("K8S_SCALE_JOB", "test")
+        .env("K8S_SCALE_TRIGGER", "api");
+    cmd
 }
 
-/// The API server has to answer that the Deployment does not exist. A plain
+/// The API server has to answer that the Lease does not exist. A plain
 /// "not found" is not enough: without a usable kubeconfig, the error says
 /// "environment variable not found".
 fn assert_answered_not_found(out: &Output) {
     let stderr = String::from_utf8_lossy(&out.stderr);
-    let answer = format!("deployments.apps \"{NONEXISTENT_DEPLOYMENT}\" not found");
-    assert!(!out.status.success(), "expected a non-zero exit code");
+    let answer = format!("leases.coordination.k8s.io \"{NONEXISTENT_LEASE}\" not found");
+    assert_eq!(out.status.code(), Some(77), "{stderr}");
     assert!(
         stderr.contains(&answer),
         "expected the answer {answer:?}, got:\n{stderr}"

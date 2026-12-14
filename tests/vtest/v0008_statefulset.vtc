@@ -2,22 +2,58 @@ vtest "--kind statefulset: scale and restart patch the StatefulSet; a 404 names 
 
 server s1 {
 	rxreq
+	expect req.method == GET
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.method == PUT
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock[?]"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
 	expect req.method == PATCH
 	expect req.url ~ "^/apis/apps/v1/namespaces/demo/statefulsets/db/scale[?]"
 	expect req.http.content-type == "application/merge-patch+json"
 	expect req.body == {{"spec":{"replicas":3}}}
 	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/scale-3.json
+	rxreq
+	expect req.method == PUT
+	expect req.body ~ "done-keys.:..*job:"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
 	close
 	accept
+	rxreq
+	expect req.method == GET
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.method == PUT
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock[?]"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.method == GET
+	expect req.url ~ "^/apis/apps/v1/namespaces/demo/statefulsets/db"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/statefulset.json
 	rxreq
 	expect req.method == PATCH
 	expect req.url ~ "^/apis/apps/v1/namespaces/demo/statefulsets/db[?]"
 	expect req.body ~ "kubectl.kubernetes.io/restartedAt.:.20[0-9][0-9]-"
 	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/statefulset.json
+	rxreq
+	expect req.method == PUT
+	expect req.body ~ "done-keys.:..*job:"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
 	close
 	accept
 	rxreq
-	expect req.url ~ "^/apis/apps/v1/namespaces/demo/statefulsets/db[?]"
+	expect req.method == GET
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.method == PUT
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock[?]"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.url ~ "^/apis/apps/v1/namespaces/demo/statefulsets/db"
 	txresp -status 404 -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/not-found.json
 } -start
 
@@ -26,17 +62,17 @@ shell {sed "s/26443/${s1_port}/" ${vtestdir}/fixtures/kubeconfig.yaml > ${tmpdir
 
 shell -match {scale request completed kind=statefulset name=db namespace=demo replicas=3} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} scale --kind statefulset --name db --namespace demo --replicas 3
+	${k8s_scale} scale --kind statefulset --name db --namespace demo --replicas 3 --lease lock --job job --trigger api
 }
 
 shell -match {restart request completed kind=statefulset name=db namespace=demo} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} restart --kind statefulset --name db --namespace demo
+	${k8s_scale} restart --kind statefulset --name db --namespace demo --lease lock --job job --trigger api
 }
 
-shell -exit 1 -match {failed to patch statefulset demo/db} {
+shell -exit 70 -match {failed to read statefulset demo/db} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} restart --kind statefulset --name db --namespace demo
+	${k8s_scale} restart --kind statefulset --name db --namespace demo --lease lock --job job --trigger api
 }
 
 server s1 -wait

@@ -2,7 +2,19 @@ vtest "log output that is not a terminal has no ANSI colours, without NO_COLOR t
 
 server s1 {
 	rxreq
+	expect req.method == GET
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.method == PUT
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock[?]"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
 	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/scale-3.json
+	rxreq
+	expect req.method == PUT
+	expect req.body ~ "done-keys.:..*job:"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
 } -start
 
 # The server listens on a free port; the kubeconfig is the static fixture with that port.
@@ -10,9 +22,9 @@ shell {sed "s/26443/${s1_port}/" ${vtestdir}/fixtures/kubeconfig.yaml > ${tmpdir
 
 # The shell captures the output through a pipe, as a container runtime does.
 # With colours, escape codes would stand between these words.
-shell -match {INFO k8s_scale_app_rs: scale request completed kind=deployment name=web namespace=demo replicas=3 dry_run=false} {
+shell -match {INFO k8s_scale_app_rs::[a-z:]*: scale request completed kind=deployment name=web namespace=demo replicas=3 dry_run=false} {
 	env -u NO_COLOR KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} scale --deployment web --namespace demo --replicas 3
+	${k8s_scale} scale --deployment web --namespace demo --replicas 3 --lease lock --job job --trigger api
 }
 
 server s1 -wait

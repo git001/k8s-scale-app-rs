@@ -1,0 +1,1 @@
+{"apiVersion":"v1","kind":"Status","metadata":{},"status":"Failure","message":"leases.coordination.k8s.io \"lock\" not found","reason":"NotFound","details":{"name":"lock","group":"coordination.k8s.io","kind":"leases"},"code":404}

@@ -2,6 +2,15 @@ vtest "K8S_SCALE_* environment variables, the way the CronJob configures the CLI
 
 server s1 {
 	rxreq
+	expect req.method == GET
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.method == PUT
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock[?]"
+	expect req.url ~ "dryRun=All"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
 	expect req.url ~ "^/apis/apps/v1/namespaces/demo/deployments/web/scale[?]"
 	expect req.url ~ "dryRun=All"
 	expect req.body == {{"spec":{"replicas":3}}}
@@ -15,6 +24,8 @@ shell -match {scale request completed .*replicas=3 dry_run=true} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
 	K8S_SCALE_DEPLOYMENT=web K8S_SCALE_NAMESPACE=demo \
 	K8S_SCALE_REPLICAS=3 K8S_SCALE_DRY_RUN=true \
+	K8S_SCALE_LEASE=lock K8S_SCALE_JOB=job POD_NAME=pod-1 \
+	K8S_SCALE_TRIGGER=schedule K8S_SCALE_SCHEDULE="0 6 * * *" \
 	${k8s_scale} scale
 }
 

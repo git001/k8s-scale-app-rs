@@ -1,6 +1,15 @@
-vtest "scale --dry-run: dryRun=All; a response without spec logs the requested count"
+vtest "scale --dry-run: dryRun=All, for the Lease too; a response without spec logs the requested count"
 
 server s1 {
+	rxreq
+	expect req.method == GET
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
+	rxreq
+	expect req.method == PUT
+	expect req.url ~ "^/apis/coordination.k8s.io/v1/namespaces/demo/leases/lock[?]"
+	expect req.url ~ "dryRun=All"
+	txresp -hdr "Content-Type: application/json" -bodyfrom ${vtestdir}/fixtures/lease.json
 	rxreq
 	expect req.method == PATCH
 	expect req.url ~ "/deployments/web/scale[?]"
@@ -14,7 +23,8 @@ shell {sed "s/26443/${s1_port}/" ${vtestdir}/fixtures/kubeconfig.yaml > ${tmpdir
 
 shell -match {scale request completed .*replicas=0 dry_run=true} {
 	KUBECONFIG=${tmpdir}/kubeconfig \
-	${k8s_scale} scale --deployment web --namespace demo --replicas 0 --dry-run
+	${k8s_scale} scale --deployment web --namespace demo --replicas 0 --dry-run \
+		--lease lock --job job --trigger api
 }
 
 server s1 -wait
