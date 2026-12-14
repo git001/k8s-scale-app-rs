@@ -130,10 +130,10 @@ async fn main() -> Result<()> {
         .init();
 
     // rustls 0.23 requires a process-wide crypto provider to be installed
-    // before any TLS handshake. kube pulls `ring` transitively; wire it up.
-    rustls::crypto::ring::default_provider()
+    // before any TLS handshake. kube does not do that, so install aws-lc-rs.
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
-        .map_err(|_| anyhow::anyhow!("failed to install rustls ring crypto provider"))?;
+        .map_err(|_| anyhow::anyhow!("failed to install the rustls aws-lc-rs crypto provider"))?;
 
     let cli = parse_cli();
     match cli.command {
@@ -241,7 +241,7 @@ async fn run_restart(args: RestartArgs) -> Result<()> {
     let name = common.workload_name();
     let client = build_client(common.extra_ca_bundle.as_deref()).await?;
     let pp = patch_params(common.dry_run);
-    let now = chrono::Utc::now().to_rfc3339();
+    let now = jiff::Timestamp::now().to_string();
 
     let patch = json!({
         "spec": {

@@ -5,7 +5,7 @@
 # debugging use Containerfile.debug (contains bash/curl/dig).
 
 # ---- Build stage --------------------------------------------------------
-FROM docker.io/library/rust:1.99 AS builder
+FROM docker.io/library/rust:1.100 AS builder
 
 WORKDIR /build
 
